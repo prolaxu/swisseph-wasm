@@ -26,416 +26,90 @@ const [sunLongitude] = swe.calc_ut(jd, swe.SE_SUN, swe.SEFLG_SWIEPH);
 
 ## 🌟 Features
 
-- **🎯 High Precision**: Based on the renowned Swiss Ephemeris
-- **⚡ WebAssembly Performance**: Fast calculations in browser and Node.js
-- **🌐 Cross-Platform**: Works in Node.js, browsers, Vue.js, React, and more
-- **📦 Zero Dependencies**: Self-contained with embedded WASM
-- **🔧 Easy Integration**: Simple import, works with all modern bundlers
-- **📚 Comprehensive API**: Full access to Swiss Ephemeris functions
-- **💻 Modern JavaScript**: ES6+ with async/await support
-- **🟦 TypeScript**: complete type definitions included, no `@types` package needed
-- **🧪 Well Tested**: every method verified against the real Swiss Ephemeris C library, in Node and the browser
-- **📖 Complete Documentation**: Extensive guides and examples
-- **🏢 Professional Grade**: Suitable for commercial applications
-- **🔄 CDN Ready**: Available via jsdelivr CDN for quick prototyping
-
----
+- **Complete API**: 90+ Swiss Ephemeris functions: planets, asteroids, houses (all systems), sidereal/Vedic ayanamsas, eclipses, occultations, rise/set/transit, heliacal events, fixed stars, crossings, coordinate and time conversions
+- **Verified against C**: every wrapped function is checked against the native Swiss Ephemeris C library, in Node and in a real browser
+- **Runs everywhere**: Node.js 18+ and all current browsers; Vite and Webpack 5 need no configuration
+- **TypeScript**: complete type definitions included, no `@types` package needed
+- **Offline**: ephemeris data for ~1800–2400 AD is bundled; no server or network calls
+- **Zero dependencies**
+- **Stable API**: semver, no breaking changes within 1.x
 
 **☕ Enjoying this project?** [Support development on Ko-fi](https://ko-fi.com/prolaxu) to help keep it free and actively maintained!
 
----
+## 🚀 Try it
 
-## 🚀 Live Demo
-
-**Try it now**: [Interactive SwissEph Demo](https://prolaxu.github.io/swisseph-wasm/examples/demo.html)
-
-**Playground** (live code editor with autocomplete on the full API): [prolaxu.github.io/swisseph-wasm/examples/playground.html](https://prolaxu.github.io/swisseph-wasm/examples/playground.html)
-
-**Starter apps** you can copy: [Vite app](examples/vite-app/), [Webpack app](examples/webpack-app/) (browser) and [Node app](examples/node-app/).
-
-Experience all features including:
-- 🌍 Real-time planetary positions
-- 🎂 Birth chart calculations
-- ⚖️ Sidereal vs Tropical comparisons
-- 🏠 House system calculations
-- 📐 Planetary aspects analysis
-- 🔧 Interactive playground with API autocomplete
-- 📊 Visual astrological charts
+- **[Playground](https://prolaxu.github.io/swisseph-wasm/examples/playground.html)**: live code editor with autocomplete on the full API, no install
+- **[Interactive demo](https://prolaxu.github.io/swisseph-wasm/examples/demo.html)**: planetary positions, birth charts, houses, sidereal vs tropical, aspects
+- **Starter apps** you can copy: [Vite](examples/vite-app/), [Webpack](examples/webpack-app/) and [Node](examples/node-app/)
 
 ## 📦 Installation
 
-### npm
 ```bash
-npm install swisseph-wasm
+npm install swisseph-wasm      # or: yarn add swisseph-wasm / pnpm add swisseph-wasm
 ```
 
-### yarn
-```bash
-yarn add swisseph-wasm
-```
-
-### pnpm
-```bash
-pnpm add swisseph-wasm
-```
-
-### CDN (Browser)
+Without a build step, import it from a CDN, **pinned to a version tag** (jsDelivr caches `@main` for hours):
 
 ```html
 <script type="module">
-  // Pin a version tag — NOT @main. jsDelivr caches branch refs for hours,
-  // so @main can serve stale code.
   import SwissEph from 'https://cdn.jsdelivr.net/gh/prolaxu/swisseph-wasm@v1.0.0/src/swisseph.js';
-  // Your code here
 </script>
 ```
 
-> **Two things to get right in the browser:**
-> 1. **Pin a version** (`@v1.0.0`), not `@main` — branch refs are cached stale by the CDN.
-> 2. **`initSwissEph()` is async and downloads ~2.1 MB of ephemeris data.** Wait for it to resolve before calling any method, and gate your UI on it — calling a method before init throws `SwissEph not initialized. Call await initSwissEph() first.`
-
-Complete, race-free example:
-
-```html
-<!DOCTYPE html>
-<html>
-<head><title>SwissEph Example</title></head>
-<body>
-  <button id="calc" disabled>Loading…</button>
-  <div id="result"></div>
-
-  <script type="module">
-    import SwissEph from 'https://cdn.jsdelivr.net/gh/prolaxu/swisseph-wasm@v1.0.0/src/swisseph.js';
-
-    const btn = document.getElementById('calc');
-    const result = document.getElementById('result');
-    let swe = null;
-
-    (async () => {
-      try {
-        swe = new SwissEph();
-        await swe.initSwissEph();          // downloads ~2.1 MB ephemeris data
-        btn.disabled = false;
-        btn.textContent = 'Calculate Sun Position';
-      } catch (err) {
-        console.error('Failed to initialize SwissEph:', err);
-        result.textContent = 'Init failed: ' + err.message;
-      }
-    })();
-
-    btn.addEventListener('click', () => {
-      const jd = swe.julday(2023, 6, 15, 12.0);
-      const sun = swe.calc_ut(jd, swe.SE_SUN, swe.SEFLG_SWIEPH);  // Float64Array
-      result.textContent = `Sun: ${sun[0].toFixed(2)}°`;
-    });
-
-    window.addEventListener('beforeunload', () => swe && swe.close());
-  </script>
-</body>
-</html>
-```
-
-For production, prefer `npm install swisseph-wasm` with a bundler (Vite/webpack) over the raw-file CDN.
-
-## 📦 What's Included
-
-- **Core Library** (`src/swisseph.js`) - Main JavaScript wrapper
-- **WebAssembly Module** (`wasm/`) - Compiled Swiss Ephemeris
-- **Comprehensive Tests** (`tests/`, `verification/`) - Node assertions plus a JS-vs-C verification harness
-- **Documentation** - Complete API reference and guides
-- **Examples** - Practical usage examples and patterns
-- **Quick Reference** - Handy developer reference
-- **TypeScript Definitions** - Full type support
-
-## 🚀 Quick Start
-
-> **👀 Want to see it in action first?** Try the [Interactive Demo](https://prolaxu.github.io/swisseph-wasm/examples/demo.html)
-
-### Basic Usage
+## ⚡ Quick start
 
 ```javascript
 import SwissEph from 'swisseph-wasm';
 
-// Create and initialize
 const swe = new SwissEph();
-await swe.initSwissEph();
+await swe.initSwissEph();            // async: loads WebAssembly + ~2.1 MB ephemeris data
 
-// Calculate planetary position
-const jd = swe.julday(2023, 6, 15, 12.0); // June 15, 2023, 12:00 UTC
-const sunPos = swe.calc_ut(jd, swe.SE_SUN, swe.SEFLG_SWIEPH);
+const jd = swe.julday(1990, 5, 15, 19.5);   // 15 May 1990, 19:30 UT
 
-console.log(`Sun longitude: ${sunPos[0]}°`);
+// Tropical Sun, with speed
+const [sunLon, , , sunSpeed] = swe.calc_ut(jd, swe.SE_SUN, swe.SEFLG_SWIEPH | swe.SEFLG_SPEED);
 
-// Clean up
-swe.close();
+// Sidereal Moon (Lahiri ayanamsa)
+swe.set_sid_mode(swe.SE_SIDM_LAHIRI, 0, 0);
+const [moonLon] = swe.calc_ut(jd, swe.SE_MOON, swe.SEFLG_SWIEPH | swe.SEFLG_SIDEREAL);
+
+// Placidus houses for New York: cusps[1..12], ascmc[0] = Ascendant, ascmc[1] = MC
+const { cusps, ascmc } = swe.houses(jd, 40.7128, -74.0060, 'P');
+
+console.log({ sunLon, sunSpeed, moonLon, ascendant: ascmc[0], mc: ascmc[1] });
+swe.close();                          // free resources when done
 ```
 
-### Birth Chart Example
+Two rules that trip people up:
 
-[`examples/birth-chart.js`](examples/birth-chart.js) contains a ready-made `BirthChartCalculator` (planets, signs, houses, aspects). Copy it into your project (change its first line to `import SwissEph from 'swisseph-wasm';`), then:
+1. **`await swe.initSwissEph()` before calling any method.** Methods called earlier throw `SwissEph not initialized. Call await initSwissEph() first.`
+2. **Constants live on the instance** (`swe.SE_SUN`, `swe.SEFLG_SWIEPH`).
 
-```javascript
-import { BirthChartCalculator } from './birth-chart.js';
+For a full birth chart (planets, signs, houses, aspects), see [`examples/birth-chart.js`](examples/birth-chart.js) and the [Node app](examples/node-app/).
 
-const calculator = new BirthChartCalculator();
+## 🌐 Frameworks and environments
 
-const chart = await calculator.calculateBirthChart({
-  year: 1990, month: 5, day: 15,
-  hour: 14, minute: 30, timezone: -5,
-  latitude: 40.7128, longitude: -74.0060
-});
+| Environment | Setup |
+|---|---|
+| Node.js 18+ | `import SwissEph from 'swisseph-wasm'` ([example](examples/node-app/)) |
+| Vite | No config needed ([example](examples/vite-app/)) |
+| Webpack 5 | No config needed ([example](examples/webpack-app/)). Don't add `asyncWebAssembly` / a `webassembly/async` rule: it breaks the build |
+| Next.js / SSR | Initialize in a client component or once per server process ([guide](docs/USAGE_GUIDE.md#nextjs-and-other-ssr-frameworks)) |
+| Vue, React | Component and hook examples in the [Usage Guide](docs/USAGE_GUIDE.md#vue) |
+| Plain HTML | CDN import above ([full example](docs/USAGE_GUIDE.md#plain-html-cdn)) |
 
-console.log('Planetary Positions:');
-Object.entries(chart.planets).forEach(([name, planet]) => {
-  console.log(`${planet.symbol} ${name}: ${planet.zodiacSign.formatted}`);
-});
-
-calculator.destroy();
-```
-
-## 🌐 Cross-Platform Usage
-
-SwissEph WebAssembly works seamlessly across different environments. Here are platform-specific setup instructions:
-
-### Node.js
-```javascript
-import SwissEph from 'swisseph-wasm';
-
-async function nodeExample() {
-  const swe = new SwissEph();
-  await swe.initSwissEph();
-
-  const jd = swe.julday(2023, 6, 15, 12.0);
-  const sunPos = swe.calc_ut(jd, swe.SE_SUN, swe.SEFLG_SWIEPH);
-
-  console.log(`Sun longitude: ${sunPos[0].toFixed(2)}°`);
-  swe.close();
-}
-
-nodeExample().catch(console.error);
-```
-
-### Vite (Vue.js, React, etc.)
-**No configuration needed** (since 1.0.0, tested with Vite 8). `import SwissEph from 'swisseph-wasm'` works in `vite dev` and `vite build`: Vite detects `swisseph.wasm` and `swisseph.data` and copies them into your build. See the complete [Vite example app](examples/vite-app/).
-
-<details>
-<summary>Using swisseph-wasm 0.x or an older Vite? Use this config.</summary>
-
-```javascript
-import { defineConfig } from 'vite'
-import vue from '@vitejs/plugin-vue' // or react, etc.
-
-export default defineConfig({
-  plugins: [vue()],
-  server: {
-    fs: {
-      allow: ['..']
-    }
-  },
-  assetsInclude: ['**/*.wasm'],
-  optimizeDeps: {
-    exclude: ['swisseph-wasm']
-  }
-})
-```
-</details>
-
-### Vue.js Component
-```vue
-<script setup>
-import SwissEph from 'swisseph-wasm';
-import { onMounted, onUnmounted, ref } from 'vue';
-
-const swe = ref(null);
-const isInitialized = ref(false);
-const result = ref('');
-
-onMounted(async () => {
-  try {
-    swe.value = new SwissEph();
-    await swe.value.initSwissEph();
-    isInitialized.value = true;
-  } catch (error) {
-    console.error('Failed to initialize SwissEph:', error);
-  }
-});
-
-onUnmounted(() => {
-  if (swe.value) {
-    swe.value.close();
-  }
-});
-
-const calculate = () => {
-  if (!isInitialized.value) return;
-
-  const jd = swe.value.julday(2023, 6, 15, 12.0);
-  const sunPos = swe.value.calc_ut(jd, swe.value.SE_SUN, swe.value.SEFLG_SWIEPH);
-  result.value = `Sun: ${sunPos[0].toFixed(2)}°`;
-};
-</script>
-
-<template>
-  <div>
-    <button @click="calculate" :disabled="!isInitialized">
-      Calculate Sun Position
-    </button>
-    <p>{{ result }}</p>
-  </div>
-</template>
-```
-
-### React Component
-```jsx
-import React, { useState, useEffect } from 'react';
-import SwissEph from 'swisseph-wasm';
-
-function AstrologyCalculator() {
-  const [swe, setSwe] = useState(null);
-  const [isInitialized, setIsInitialized] = useState(false);
-  const [result, setResult] = useState('');
-
-  useEffect(() => {
-    const initSwissEph = async () => {
-      try {
-        const swissEph = new SwissEph();
-        await swissEph.initSwissEph();
-        setSwe(swissEph);
-        setIsInitialized(true);
-      } catch (error) {
-        console.error('Failed to initialize SwissEph:', error);
-      }
-    };
-
-    initSwissEph();
-
-    return () => {
-      if (swe) {
-        swe.close();
-      }
-    };
-  }, []);
-
-  const calculate = () => {
-    if (!isInitialized || !swe) return;
-
-    const jd = swe.julday(2023, 6, 15, 12.0);
-    const sunPos = swe.calc_ut(jd, swe.SE_SUN, swe.SEFLG_SWIEPH);
-    setResult(`Sun: ${sunPos[0].toFixed(2)}°`);
-  };
-
-  return (
-    <div>
-      <button onClick={calculate} disabled={!isInitialized}>
-        Calculate Sun Position
-      </button>
-      <p>{result}</p>
-    </div>
-  );
-}
-
-export default AstrologyCalculator;
-```
-
-### Vanilla HTML + JavaScript
-```html
-<!DOCTYPE html>
-<html>
-<head>
-    <title>SwissEph Example</title>
-</head>
-<body>
-    <button id="calculate">Calculate Sun Position</button>
-    <div id="result"></div>
-
-    <script type="module">
-        import SwissEph from 'https://cdn.jsdelivr.net/gh/prolaxu/swisseph-wasm@v1.0.0/src/swisseph.js';
-
-        let swe = null;
-        let isInitialized = false;
-
-        // Initialize SwissEph
-        (async () => {
-            try {
-                swe = new SwissEph();
-                await swe.initSwissEph();
-                isInitialized = true;
-                console.log('SwissEph initialized successfully');
-            } catch (error) {
-                console.error('Failed to initialize SwissEph:', error);
-            }
-        })();
-
-        // Calculate button handler
-        document.getElementById('calculate').addEventListener('click', () => {
-            if (!isInitialized || !swe) {
-                document.getElementById('result').textContent = 'SwissEph not initialized';
-                return;
-            }
-
-            const jd = swe.julday(2023, 6, 15, 12.0);
-            const sunPos = swe.calc_ut(jd, swe.SE_SUN, swe.SEFLG_SWIEPH);
-            document.getElementById('result').textContent = `Sun: ${sunPos[0].toFixed(2)}°`;
-        });
-
-        // Cleanup on page unload
-        window.addEventListener('beforeunload', () => {
-            if (swe) {
-                swe.close();
-            }
-        });
-    </script>
-</body>
-</html>
-```
-
-### Webpack
-**No configuration needed** (since 1.0.0, tested with Webpack 5.113). Webpack emits `swisseph.wasm` and `swisseph.data` as assets automatically. See the complete [Webpack example app](examples/webpack-app/).
-
-> Don't add `experiments.asyncWebAssembly` or a `webassembly/async` rule for `.wasm`: swisseph-wasm loads its `.wasm` file by URL, and that rule makes the build fail.
+Using swisseph-wasm 0.x with Vite? See the [legacy Vite config](docs/USAGE_GUIDE.md#vite).
 
 ## 📚 Documentation
 
-| Document | Description |
-|----------|-------------|
-| [**docs/**](docs/README.md) | Documentation index — start here |
-| [**docs/DOCUMENTATION.md**](docs/DOCUMENTATION.md) | Complete API reference and usage guide |
-| [**docs/QUICK_REFERENCE.md**](docs/QUICK_REFERENCE.md) | Quick developer reference (cheatsheet) |
-| [**docs/USAGE_GUIDE.md**](docs/USAGE_GUIDE.md) | Framework/platform integration (Node, Vite, React, Vue, Next.js, CDN) |
-| [**Playground**](https://prolaxu.github.io/swisseph-wasm/examples/playground.html) | Live editor with autocomplete on the full API |
-| [**examples/README.md**](examples/README.md) | Example usage patterns |
-| [**Vite app**](examples/vite-app/) / [**Webpack app**](examples/webpack-app/) / [**Node app**](examples/node-app/) | Minimal starter projects |
-| [**tests/README.md**](tests/README.md) | Test suite documentation |
-
-## 🎯 Core Capabilities
-
-### Planetary Calculations
-- All major planets (Sun through Pluto)
-- Lunar nodes and apogee
-- Major asteroids (Chiron, Ceres, Pallas, etc.)
-- Uranian planets
-- Fixed stars
-
-### Coordinate Systems
-- Tropical and sidereal positions
-- Geocentric, heliocentric, topocentric
-- Ecliptic and equatorial coordinates
-- Multiple ayanamsa systems
-
-### Time Functions
-- Julian Day calculations
-- Time zone conversions
-- Sidereal time
-- Delta T calculations
-- Calendar conversions
-
-### Advanced Features
-- Eclipse calculations
-- Rise/set/transit times
-- House systems
-- Aspect calculations
-- Atmospheric refraction
-- Coordinate transformations
+| Document | What's in it |
+|---|---|
+| [**Usage Guide**](docs/USAGE_GUIDE.md) | Node, Vite, Webpack, Next.js, Vue, React, CDN; best practices; **troubleshooting** |
+| [**API reference**](docs/DOCUMENTATION.md) | Methods grouped by area, constants, examples |
+| [**Quick Reference**](docs/QUICK_REFERENCE.md) | One-page cheatsheet |
+| [**Examples**](examples/README.md) | Starter apps, interactive pages, Node scripts |
+| [**CHANGELOG**](CHANGELOG.md) | Release notes |
+| [`llm.txt`](llm.txt) | API summary for AI coding assistants |
 
 ## 📂 Ephemeris Files & Paths
 
@@ -482,7 +156,7 @@ The prebuilt `wasm/` directory is committed, so **you do not need to build anyth
 
   See <https://emscripten.org/docs/getting_started/downloads.html> for details. This build is known to work with Emscripten 3.x.
 
-- **Node.js ≥ 14** — to run the test suite.
+- **Node.js ≥ 18** — to run the test suite.
 
 ### Source layout
 
@@ -519,275 +193,43 @@ To support dates outside ~1800–2400 AD (or to add more asteroids):
 ## 🧪 Testing
 
 ```bash
-npm install
-npm test          # 92 assertions against known-good values (Node)
-npm run verify    # compile the vendored C library and diff every method
-                  # against it (96 numeric checks; needs gcc + node)
+npm test          # test suite + public API compatibility check (Node)
+npm run verify    # compile the vendored C library with gcc and diff every
+                  # wrapped method against it (needs gcc + node)
 ```
 
-**Coverage:**
-- ✅ All **104** wrapped methods are exercised by the test/verify suites
-- ✅ **86** of them are numerically validated against the real Swiss Ephemeris
-  C library (`npm run verify`, tolerance 1e-6)
-- ✅ Verified in both Node and a real browser
-  (`verification/browser_test.html`, served via `npm run demo`)
+- **Verified against C:** `npm run verify` compiles the vendored Swiss Ephemeris C source, generates reference values from it, and checks that the WebAssembly wrappers return the same numbers (tolerance 1e-6). The same checks run in a real browser at `verification/browser_test.html` (`npm run demo`, then open it).
+- **No breaking changes:** `tests/api-compat.test.js` checks every public method, constant and return shape against the 1.0 API.
+- **CI** runs all of this on Node 18, 20 and 22, rebuilds the WebAssembly from source, and builds the Vite, Webpack and Node example apps.
 
-`npm run verify` compiles the vendored C source with `gcc`, generates a
-reference from the genuine library, and confirms the WebAssembly wrappers
-return identical numbers — this is what guarantees the argument marshaling is
-correct.
-
-## 📁 Project Structure
+## 📁 Project structure
 
 ```
-swiss-wasm/
-├── src/
-│   └── swisseph.js              # Main library file
-├── wasm/
-│   ├── swisseph.js              # WebAssembly module
-│   └── swisseph.wasm            # WebAssembly binary
-├── tests/
-│   ├── swisseph.test.js         # Core functionality tests
-│   ├── swisseph-advanced.test.js # Advanced features tests
-│   ├── swisseph-integration.test.js # Integration tests
-│   ├── swisseph-constants.test.js # Constants validation
-│   ├── __mocks__/               # Mock implementations
-│   └── README.md                # Test documentation
-├── examples/
-│   ├── basic-usage.js           # Basic usage examples
-│   ├── birth-chart.js           # Birth chart calculator
-│   ├── playground.html          # Live editor with autocomplete
-│   └── README.md                # Examples documentation
-├── docs/
-│   ├── README.md                # Documentation index
-│   ├── DOCUMENTATION.md         # Complete API reference
-│   ├── QUICK_REFERENCE.md       # Cheatsheet
-│   └── USAGE_GUIDE.md           # Framework/platform integration
-├── tools/
-│   ├── compile.sh               # Rebuild wasm/ (needs emcc)
-│   ├── init-dependency.sh       # Build preflight check
-│   ├── update-swisseph.sh       # Bump vendored Swiss Ephemeris source
-│   └── run_verification.sh      # JS-vs-C verification (npm run verify)
-└── README.md                    # This file
+swisseph-wasm/
+├── src/swisseph.js        # the library (JavaScript wrapper)
+├── types/index.d.ts       # TypeScript definitions
+├── wasm/                  # compiled Swiss Ephemeris: swisseph.js, .wasm, .data
+├── deps/
+│   ├── swisseph/          # vendored Swiss Ephemeris C source
+│   └── sweph/             # ephemeris data files bundled into swisseph.data
+├── examples/              # starter apps (vite-app, webpack-app, node-app), demo, playground
+├── docs/                  # usage guide, API reference, quick reference
+├── tests/                 # test suite, API compatibility test
+├── verification/          # JS-vs-C verification (Node + browser)
+└── tools/                 # build, verification and update scripts
 ```
-
-## 🌐 Browser Support
-
-**Modern Browsers:**
-- Chrome 61+
-- Firefox 60+
-- Safari 11+
-- Edge 16+
-
-**Requirements:**
-- WebAssembly support
-- ES6 modules support
-- Async/await support
-
-## 🔧 Troubleshooting
-
-### Common Issues and Solutions
-
-#### WASM Loading Errors in Vite/Vue.js
-**Error**: `WebAssembly.instantiate(): expected magic word 00 61 73 6d, found 3c 21 64 6f`
-
-This means the server returned an HTML page (usually a 404 page) instead of `swisseph.wasm`. Since 1.0.0 you get a clear error instead: `SwissEph: failed to load swisseph.wasm from <url> (HTTP 404)`, naming the URL that failed.
-
-**Solution**: Upgrade to 1.0.0, which needs no Vite config. On 0.x, add this to your `vite.config.js`:
-```javascript
-export default defineConfig({
-  plugins: [vue()],
-  server: {
-    fs: { allow: ['..'] }
-  },
-  assetsInclude: ['**/*.wasm'],
-  optimizeDeps: {
-    exclude: ['swisseph-wasm']
-  }
-})
-```
-
-#### Import Errors in Node.js
-**Error**: `Cannot read properties of undefined (reading 'ccall')`
-
-**Solution**: Always call `await swe.initSwissEph()` before using any methods:
-```javascript
-const swe = new SwissEph();
-await swe.initSwissEph(); // Required!
-const jd = swe.julday(2023, 6, 15, 12.0);
-```
-
-#### Browser Process Errors
-**Error**: `process is not defined` in browser
-
-**Solution**: This is fixed in the latest version. Update to the latest version:
-```bash
-npm update swisseph-wasm
-```
-
-#### Memory Issues
-**Error**: Out of memory or performance issues
-
-**Solution**: Always call `swe.close()` when done:
-```javascript
-try {
-  const swe = new SwissEph();
-  await swe.initSwissEph();
-  // ... your calculations
-} finally {
-  swe.close(); // Always clean up!
-}
-```
-
-#### CDN Import Issues
-**Error**: Module not found, stale code, or "SwissEph not initialized" when using the CDN
-
-**Solution**: Import `src/swisseph.js` from a **pinned version tag** (not `@main`), and wait for `initSwissEph()` before calling any method:
-```javascript
-// ✅ Correct — pinned tag, keeps relative ../wasm/ paths intact
-import SwissEph from 'https://cdn.jsdelivr.net/gh/prolaxu/swisseph-wasm@v1.0.0/src/swisseph.js';
-
-// ⚠️ Avoid @main — jsDelivr caches branch refs for hours and may serve stale code
-// ❌ Incorrect — bare npm entry does not resolve the WASM assets in the browser
-import SwissEph from 'https://cdn.jsdelivr.net/npm/swisseph-wasm';
-```
-If you get `SwissEph not initialized. Call await initSwissEph() first.`, you called a method before init finished — `initSwissEph()` downloads ~2.1 MB of ephemeris data, so `await` it (and gate any UI on it) before use.
-
-#### TypeScript Errors
-**Error**: Type definitions not found
-
-**Solution**: Types are included in the package:
-```typescript
-import SwissEph from 'swisseph-wasm';
-// Types are automatically available
-```
-
-### Performance Tips
-
-1. **Reuse instances**: Create one SwissEph instance and reuse it for multiple calculations
-2. **Batch calculations**: Calculate multiple planets in one session rather than creating new instances
-3. **Memory management**: Always call `close()` when done
-4. **Async initialization**: Use `await swe.initSwissEph()` only once per instance
-
-## 💡 Examples
-
-> **🌟 Interactive Examples**: Try all these examples and more in the [Live Demo](https://prolaxu.github.io/swisseph-wasm/examples/demo.html)
-
-### Current Planetary Positions
-```javascript
-async function getCurrentPositions() {
-  const swe = new SwissEph();
-  await swe.initSwissEph();
-
-  const now = new Date();
-  const jd = swe.julday(
-    now.getUTCFullYear(),
-    now.getUTCMonth() + 1,
-    now.getUTCDate(),
-    now.getUTCHours() + now.getUTCMinutes() / 60
-  );
-
-  const planets = [swe.SE_SUN, swe.SE_MOON, swe.SE_MERCURY];
-  const positions = {};
-
-  for (const planet of planets) {
-    const pos = swe.calc_ut(jd, planet, swe.SEFLG_SWIEPH);
-    positions[swe.get_planet_name(planet)] = pos[0];
-  }
-
-  swe.close();
-  return positions;
-}
-```
-
-### Sidereal vs Tropical
-```javascript
-async function compareSystems(year, month, day) {
-  const swe = new SwissEph();
-  await swe.initSwissEph();
-
-  const jd = swe.julday(year, month, day, 12);
-
-  // Tropical
-  const tropical = swe.calc_ut(jd, swe.SE_SUN, swe.SEFLG_SWIEPH);
-
-  // Sidereal (Lahiri)
-  swe.set_sid_mode(swe.SE_SIDM_LAHIRI, 0, 0);
-  const sidereal = swe.calc_ut(jd, swe.SE_SUN, swe.SEFLG_SWIEPH | swe.SEFLG_SIDEREAL);
-
-  swe.close();
-
-  return {
-    tropical: tropical[0],
-    sidereal: sidereal[0],
-    difference: tropical[0] - sidereal[0]
-  };
-}
-```
-
-## 🔧 Development
-
-### Running Examples
-```bash
-# Basic usage examples
-node examples/basic-usage.js
-
-# Birth chart calculation
-node examples/birth-chart.js
-```
-
-### Performance Tips
-1. **Reuse instances** for multiple calculations
-2. **Batch operations** in single sessions
-3. **Always clean up** with `swe.close()`
-4. **Validate inputs** before calculations
-5. **Use appropriate flags** for your needs
-
-### Error Handling
-```javascript
-async function safeCalculation() {
-  let swe = null;
-  try {
-    swe = new SwissEph();
-    await swe.initSwissEph();
-    // calculations here
-    return result;
-  } catch (error) {
-    console.error('Calculation failed:', error);
-    return null;
-  } finally {
-    if (swe) swe.close();
-  }
-}
-```
-
-## 📄 License
-
-AGPL-3.0-or-later, the same license as the bundled Swiss Ephemeris. Closed-source or commercial use needs a Swiss Ephemeris Professional License from Astrodienst AG. See [License & Important Legal Information](#-license--important-legal-information) below.
 
 ## 🤝 Contributing
 
-1. Fork the repository
-2. Create a feature branch
-3. Add tests for new functionality
-4. Ensure all tests pass
-5. Update documentation
-6. Submit a pull request
+Contributions are welcome:
 
-## 📞 Support
+1. Fork the repository and create a branch
+2. Make your change, with tests for new functionality
+3. Run `npm test` and `npm run verify`
+4. Update the docs if behaviour changes
+5. Open a pull request
 
-- **Documentation**: Check the comprehensive docs in this repository
-- **Examples**: Review the examples directory for usage patterns
-- **Tests**: Look at test files for detailed usage examples
-- **Issues**: File issues on the project repository
-
-## 🏆 Credits
-
-- **Swiss Ephemeris**: Created by Astrodienst AG
-- **WebAssembly Port**: Compiled for web use
-- **JavaScript Wrapper**: Modern ES6+ interface
-- **Test Suite**: Comprehensive validation
-- **Documentation**: Complete developer guides
+Report bugs and ask questions in [GitHub Issues](https://github.com/prolaxu/swisseph-wasm/issues).
 
 ## 📜 License & Important Legal Information
 
@@ -837,10 +279,6 @@ For commercial use of Swiss Ephemeris:
 
 The author of `swisseph-wasm` is not affiliated with Astrodienst AG and cannot provide commercial licenses for Swiss Ephemeris. This WebAssembly wrapper is provided "as is" under the AGPL v3. Users are responsible for ensuring compliance with Swiss Ephemeris licensing terms for their specific use case. This is not legal advice.
 
-## 🤝 Contributing
+## 🙏 Credits
 
-We welcome contributions! Please feel free to submit a Pull Request.
-
----
-
-**Ready to calculate the cosmos? Start with the [Quick Reference](docs/QUICK_REFERENCE.md) or dive into the [Complete Documentation](docs/DOCUMENTATION.md)!** 🌟
+The [Swiss Ephemeris](https://www.astro.com/swisseph/) is developed by Astrodienst AG. This package compiles it to WebAssembly and wraps it for JavaScript.

@@ -4,63 +4,35 @@
 
 A JavaScript wrapper for the Swiss Ephemeris WebAssembly module, providing high-precision astronomical calculations for astrology, astronomy, and related applications.
 
+The method-by-method reference for swisseph-wasm, grouped by area, with
+examples. Every method and constant is also typed in
+[`types/index.d.ts`](../types/index.d.ts), so your editor shows signatures as
+you type. For installation, frameworks and troubleshooting, see the
+[README](../README.md) and the [Usage Guide](USAGE_GUIDE.md).
+
 ## Table of Contents
 
-- [Installation](#installation)
-- [Quick Start](#quick-start)
+- [Setup](#setup)
 - [API Reference](#api-reference)
 - [Examples](#examples)
 - [Constants](#constants)
 - [Advanced Usage](#advanced-usage)
-- [Testing](#testing)
-- [Browser Support](#browser-support)
+- [Error Handling](#error-handling)
+- [Performance Tips](#performance-tips)
 
-## Installation
-
-### Option 1: Direct Download
-Download the library files and include them in your project:
-
-```
-src/swisseph.js       # Main library file
-wasm/swisseph.js      # WebAssembly module
-wasm/swisseph.wasm    # WebAssembly binary
-```
-
-### Option 2: ES Module Import
-```javascript
-import SwissEph from './src/swisseph.js';
-```
-
-### Option 3: HTML Script Tag
-```html
-<script type="module">
-  import SwissEph from './src/swisseph.js';
-  // Your code here
-</script>
-```
-
-## Quick Start
-
-### Basic Setup
+## Setup
 
 ```javascript
-import SwissEph from './src/swisseph.js';
+import SwissEph from 'swisseph-wasm';
 
-// Create instance
 const swe = new SwissEph();
+await swe.initSwissEph();             // loads the WebAssembly module and ephemeris data
 
-// Initialize the WebAssembly module
-await swe.initSwissEph();
+const jd = swe.julday(2023, 6, 15, 12.0); // June 15, 2023, 12:00 UT
+const [sunLongitude] = swe.calc_ut(jd, swe.SE_SUN, swe.SEFLG_SWIEPH);
+console.log(`Sun longitude: ${sunLongitude}°`);
 
-// Calculate Julian Day
-const jd = swe.julday(2023, 6, 15, 12.0); // June 15, 2023, 12:00 UTC
-
-// Calculate Sun position
-const sunPosition = swe.calc_ut(jd, swe.SE_SUN, swe.SEFLG_SWIEPH);
-console.log(`Sun longitude: ${sunPosition[0]}°`);
-
-// Clean up when done
-swe.close();
+swe.close();                          // free resources when done
 ```
 
 ### Birth Chart Example
@@ -803,89 +775,11 @@ async function batchCalculatePlanets(jd, planetList, flags) {
 }
 ```
 
-## Browser Support
+## See also
 
-### Modern Browsers
-- Chrome 61+
-- Firefox 60+
-- Safari 11+
-- Edge 16+
-
-### Requirements
-- WebAssembly support
-- ES6 modules support
-- Async/await support
-
-### Polyfills
-For older browsers, you may need:
-- WebAssembly polyfill
-- ES6 module loader
-- Promise polyfill
-
-## Testing
-
-The library includes comprehensive tests. To run them:
-
-```bash
-npm install
-npm test
-```
-
-### Test Coverage
-- 106 tests covering all major functionality
-- 86.1% statement coverage
-- Mock WebAssembly module for isolated testing
-- Integration tests for real-world scenarios
-
-## Troubleshooting
-
-### Common Issues
-
-1. **WebAssembly not loading**
-   ```javascript
-   // Ensure proper path to WASM files
-   // Check browser console for loading errors
-   ```
-
-2. **Invalid Julian Day**
-   ```javascript
-   // Validate date inputs before calculation
-   if (isNaN(jd) || jd === swe.TJD_INVALID) {
-     throw new Error('Invalid date');
-   }
-   ```
-
-3. **Memory leaks**
-   ```javascript
-   // Always call close() when done
-   try {
-     // calculations
-   } finally {
-     swe.close();
-   }
-   ```
-
-4. **Incorrect time zones**
-   ```javascript
-   // Convert to UTC before calculation
-   const utcHour = localHour - timezoneOffset;
-   ```
-
-## License
-
-This library is licensed under AGPL-3.0-or-later, the same license as the bundled Swiss Ephemeris. Closed-source or commercial use without releasing your source under the AGPL requires a Swiss Ephemeris Professional License from Astrodienst AG.
-
-## Support
-
-For issues and questions:
-- Check the test files for usage examples
-- Review the Swiss Ephemeris documentation
-- File issues on the project repository
-
-## Version History
-
-- v0.0.1: Initial release with core functionality
-- Comprehensive test suite
-- Full WebAssembly integration
-- Modern ES6+ JavaScript API
-```
+- [Usage Guide](USAGE_GUIDE.md): Node, Vite, Webpack, Next.js, Vue, React, CDN,
+  best practices and troubleshooting
+- [Quick Reference](QUICK_REFERENCE.md): one-page cheatsheet
+- [README](../README.md): installation, ephemeris files, building from source,
+  testing, license (AGPL-3.0-or-later)
+- [CHANGELOG](../CHANGELOG.md): release notes

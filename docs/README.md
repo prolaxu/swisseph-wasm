@@ -14,10 +14,11 @@ WebAssembly. Start here to find the right page.
 | --- | --- |
 | [**Quick Reference**](QUICK_REFERENCE.md) | A one-page cheatsheet: setup, essential functions, constants, common patterns. |
 | [**API Documentation**](DOCUMENTATION.md) | The complete method reference, grouped by area, with examples. |
-| [**Usage Guide**](USAGE_GUIDE.md) | Framework/platform integration (Node, Vite, React, Vue, Next.js, Webpack, CDN). |
+| [**Usage Guide**](USAGE_GUIDE.md) | Framework/platform integration (Node, Vite, Webpack, Next.js, Vue, React, CDN), best practices and troubleshooting. |
 
-For install, a 30-second overview, and building from source, see the
-[**root README**](../README.md). Release notes are in the
+For install, a quick start, ephemeris files, building from source and testing,
+see the [**root README**](../README.md). Copyable starter apps (Vite, Webpack,
+Node) are in [`examples/`](../examples/). Release notes are in the
 [**CHANGELOG**](../CHANGELOG.md). An LLM-oriented API summary lives in
 [`llm.txt`](../llm.txt).
 

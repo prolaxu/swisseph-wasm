@@ -16,6 +16,11 @@
   await swe.initSwissEph();
   ```
 - **ESM only** (`"type": "module"`). Default export is the `SwissEph` class.
+- **No bundler config needed** (Vite, Webpack 5). Do NOT add
+  `experiments.asyncWebAssembly` or a `webassembly/async` rule for `.wasm`;
+  it breaks the build. Node 18+.
+- **`close()` only after init has resolved** (it throws before that). In
+  React/Vue cleanup, wait for the init promise before calling `close()`.
 - **Constants are instance properties** (`swe.SE_SUN`, `swe.SEFLG_SWIEPH`, …),
   available only after `new SwissEph()`. There is no static/enum export.
 - **WebAssembly, not the native lib.** Host OS paths do NOT work with
