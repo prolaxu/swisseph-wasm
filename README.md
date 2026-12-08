@@ -1,6 +1,28 @@
-# SwissEph WebAssembly Library
+# swisseph-wasm: Swiss Ephemeris for JavaScript & TypeScript
 
-A high-precision JavaScript wrapper for the Swiss Ephemeris WebAssembly module, providing professional-grade astronomical calculations for astrology, astronomy, and related applications.
+[![npm version](https://img.shields.io/npm/v/swisseph-wasm.svg)](https://www.npmjs.com/package/swisseph-wasm)
+[![npm downloads](https://img.shields.io/npm/dm/swisseph-wasm.svg)](https://www.npmjs.com/package/swisseph-wasm)
+[![CI](https://github.com/prolaxu/swisseph-wasm/actions/workflows/ci.yml/badge.svg)](https://github.com/prolaxu/swisseph-wasm/actions/workflows/ci.yml)
+[![Verified against C](https://img.shields.io/badge/verified-vs%20Swiss%20Ephemeris%20C-brightgreen.svg)](verification/)
+[![TypeScript](https://img.shields.io/badge/types-included-blue.svg)](types/index.d.ts)
+[![License: AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-blue.svg)](LICENSE)
+
+The Swiss Ephemeris C library (v2.10.03) compiled to WebAssembly, with the full API (90+ functions) for browsers and Node.js: planet positions, houses, sidereal/Vedic ayanamsas, eclipses, rise/set, fixed stars and more. Every wrapped function is verified against the native C library.
+
+```bash
+npm install swisseph-wasm
+```
+
+```js
+import SwissEph from 'swisseph-wasm';
+
+const swe = new SwissEph();
+await swe.initSwissEph();
+const jd = swe.julday(2000, 1, 1, 12);
+const [sunLongitude] = swe.calc_ut(jd, swe.SE_SUN, swe.SEFLG_SWIEPH);
+```
+
+**Stable since 1.0.0.** The API follows [semantic versioning](https://semver.org/): 1.x releases only add features and fix bugs, and nothing in the existing API is removed or changed before 2.0. A compatibility test in CI checks every method, constant and return shape against the 1.0 API.
 
 ## 🌟 Features
 
@@ -11,6 +33,7 @@ A high-precision JavaScript wrapper for the Swiss Ephemeris WebAssembly module, 
 - **🔧 Easy Integration**: Simple import, works with all modern bundlers
 - **📚 Comprehensive API**: Full access to Swiss Ephemeris functions
 - **💻 Modern JavaScript**: ES6+ with async/await support
+- **🟦 TypeScript**: complete type definitions included, no `@types` package needed
 - **🧪 Well Tested**: every method verified against the real Swiss Ephemeris C library, in Node and the browser
 - **📖 Complete Documentation**: Extensive guides and examples
 - **🏢 Professional Grade**: Suitable for commercial applications
@@ -27,6 +50,8 @@ A high-precision JavaScript wrapper for the Swiss Ephemeris WebAssembly module, 
 **Try it now**: [Interactive SwissEph Demo](https://prolaxu.github.io/swisseph-wasm/examples/demo.html)
 
 **Playground** (live code editor with autocomplete on the full API): [prolaxu.github.io/swisseph-wasm/examples/playground.html](https://prolaxu.github.io/swisseph-wasm/examples/playground.html)
+
+**Starter apps** you can copy: [Vite app](examples/vite-app/) (browser) and [Node app](examples/node-app/).
 
 Experience all features including:
 - 🌍 Real-time planetary positions
@@ -60,13 +85,13 @@ pnpm add swisseph-wasm
 <script type="module">
   // Pin a version tag — NOT @main. jsDelivr caches branch refs for hours,
   // so @main can serve stale code.
-  import SwissEph from 'https://cdn.jsdelivr.net/gh/prolaxu/swisseph-wasm@v0.1.0/src/swisseph.js';
+  import SwissEph from 'https://cdn.jsdelivr.net/gh/prolaxu/swisseph-wasm@v1.0.0/src/swisseph.js';
   // Your code here
 </script>
 ```
 
 > **Two things to get right in the browser:**
-> 1. **Pin a version** (`@v0.1.0`), not `@main` — branch refs are cached stale by the CDN.
+> 1. **Pin a version** (`@v1.0.0`), not `@main` — branch refs are cached stale by the CDN.
 > 2. **`initSwissEph()` is async and downloads ~2.1 MB of ephemeris data.** Wait for it to resolve before calling any method, and gate your UI on it — calling a method before init throws `SwissEph not initialized. Call await initSwissEph() first.`
 
 Complete, race-free example:
@@ -80,7 +105,7 @@ Complete, race-free example:
   <div id="result"></div>
 
   <script type="module">
-    import SwissEph from 'https://cdn.jsdelivr.net/gh/prolaxu/swisseph-wasm@v0.1.0/src/swisseph.js';
+    import SwissEph from 'https://cdn.jsdelivr.net/gh/prolaxu/swisseph-wasm@v1.0.0/src/swisseph.js';
 
     const btn = document.getElementById('calc');
     const result = document.getElementById('result');
@@ -192,7 +217,10 @@ nodeExample().catch(console.error);
 ```
 
 ### Vite (Vue.js, React, etc.)
-Add this configuration to your `vite.config.js`:
+**No configuration needed** (since 1.0.0, tested with Vite 8). `import SwissEph from 'swisseph-wasm'` works in `vite dev` and `vite build`: Vite detects `swisseph.wasm` and `swisseph.data` and copies them into your build. See the complete [Vite example app](examples/vite-app/).
+
+<details>
+<summary>Using swisseph-wasm 0.x or an older Vite? Use this config.</summary>
 
 ```javascript
 import { defineConfig } from 'vite'
@@ -211,6 +239,7 @@ export default defineConfig({
   }
 })
 ```
+</details>
 
 ### Vue.js Component
 ```vue
@@ -321,7 +350,7 @@ export default AstrologyCalculator;
     <div id="result"></div>
 
     <script type="module">
-        import SwissEph from 'https://cdn.jsdelivr.net/gh/prolaxu/swisseph-wasm@v0.1.0/src/swisseph.js';
+        import SwissEph from 'https://cdn.jsdelivr.net/gh/prolaxu/swisseph-wasm@v1.0.0/src/swisseph.js';
 
         let swe = null;
         let isInitialized = false;
@@ -391,6 +420,7 @@ module.exports = {
 | [**docs/USAGE_GUIDE.md**](docs/USAGE_GUIDE.md) | Framework/platform integration (Node, Vite, React, Vue, Next.js, CDN) |
 | [**Playground**](https://prolaxu.github.io/swisseph-wasm/examples/playground.html) | Live editor with autocomplete on the full API |
 | [**examples/README.md**](examples/README.md) | Example usage patterns |
+| [**Vite app**](examples/vite-app/) / [**Node app**](examples/node-app/) | Minimal starter projects |
 | [**tests/README.md**](tests/README.md) | Test suite documentation |
 
 ## 🎯 Core Capabilities
@@ -577,7 +607,9 @@ swiss-wasm/
 #### WASM Loading Errors in Vite/Vue.js
 **Error**: `WebAssembly.instantiate(): expected magic word 00 61 73 6d, found 3c 21 64 6f`
 
-**Solution**: Add Vite configuration to your `vite.config.js`:
+This means the server returned an HTML page (usually a 404 page) instead of `swisseph.wasm`. Since 1.0.0 you get a clear error instead: `SwissEph: failed to load swisseph.wasm from <url> (HTTP 404)`, naming the URL that failed.
+
+**Solution**: Upgrade to 1.0.0, which needs no Vite config. On 0.x, add this to your `vite.config.js`:
 ```javascript
 export default defineConfig({
   plugins: [vue()],
@@ -629,7 +661,7 @@ try {
 **Solution**: Import `src/swisseph.js` from a **pinned version tag** (not `@main`), and wait for `initSwissEph()` before calling any method:
 ```javascript
 // ✅ Correct — pinned tag, keeps relative ../wasm/ paths intact
-import SwissEph from 'https://cdn.jsdelivr.net/gh/prolaxu/swisseph-wasm@v0.1.0/src/swisseph.js';
+import SwissEph from 'https://cdn.jsdelivr.net/gh/prolaxu/swisseph-wasm@v1.0.0/src/swisseph.js';
 
 // ⚠️ Avoid @main — jsDelivr caches branch refs for hours and may serve stale code
 // ❌ Incorrect — bare npm entry does not resolve the WASM assets in the browser
@@ -747,11 +779,7 @@ async function safeCalculation() {
 
 ## 📄 License
 
-This library is a wrapper around the Swiss Ephemeris, which is licensed under the GNU General Public License (GPL) for non-commercial use. For commercial use, a license from Astrodienst is required.
-
-**Swiss Ephemeris License:**
-- Non-commercial use: Free under GPL
-- Commercial use: Requires license from [Astrodienst](https://www.astro.com/swisseph/)
+AGPL-3.0-or-later, the same license as the bundled Swiss Ephemeris. Closed-source or commercial use needs a Swiss Ephemeris Professional License from Astrodienst AG. See [License & Important Legal Information](#-license--important-legal-information) below.
 
 ## 🤝 Contributing
 
@@ -780,21 +808,22 @@ This library is a wrapper around the Swiss Ephemeris, which is licensed under th
 ## 📜 License & Important Legal Information
 
 ### **📋 Project License**
-This project is licensed under **GPL-3.0-or-later** - see the [LICENSE](LICENSE) file for details.
+This project is licensed under **AGPL-3.0-or-later** - see the [LICENSE](LICENSE) file for details.
+
+> Versions up to 0.1.0 were labelled GPL-3.0-or-later. The bundled Swiss Ephemeris (v2.10.03) is licensed under the AGPL (or a commercial license), so from 1.0.0 the package uses the license that actually applies. Nothing else changed.
 
 ### **⚖️ Swiss Ephemeris Licensing**
 
 **IMPORTANT**: This library incorporates the Swiss Ephemeris, which uses a **dual licensing model**:
 
-#### **🆓 For Open Source Projects:**
-- ✅ **Free to use** under GNU General Public License (GPL)
-- ✅ Your project must also be **open source** (GPL compatible)
-- ✅ No additional licensing fees required
+#### **🆓 Option A: GNU Affero General Public License (AGPL)**
+- ✅ **Free to use**, including commercially
+- ✅ Your whole project must be released under the AGPL (or a compatible license)
+- ⚠️ The AGPL also covers network use: if users interact with your software over a network (e.g. a web app or API), you must offer them its source code
 
-#### **💼 For Commercial/Proprietary Projects:**
-- ⚠️ **Commercial license required** from Astrodienst AG
-- ⚠️ Cannot be used in closed-source applications without commercial license
-- ⚠️ Contact Astrodienst AG for pricing and terms
+#### **💼 Option B: Swiss Ephemeris Professional License**
+- Required for closed-source / proprietary software
+- Purchased from Astrodienst AG; contact them for pricing and terms
 
 ### **📞 Commercial Licensing Contact**
 
@@ -809,20 +838,20 @@ For commercial use of Swiss Ephemeris:
 
 | Use Case | License Required | Action Needed |
 |----------|------------------|---------------|
-| 🆓 **Open Source Project** | GPL v3 | ✅ Use freely, keep project open source |
-| 💼 **Commercial Product** | Commercial License | ⚠️ Contact Astrodienst AG |
-| 🎓 **Educational/Research** | GPL v3 | ✅ Use freely for non-commercial purposes |
-| 🏢 **Internal Business Tools** | Commercial License | ⚠️ Contact Astrodienst AG |
+| 🆓 **Open Source Project** | AGPL v3 | ✅ Use freely, release your project under the AGPL |
+| 🌐 **Public web app / API (open source)** | AGPL v3 | ✅ Publish the source of your app to its users |
+| 💼 **Closed-source Product** | Professional License | ⚠️ Contact Astrodienst AG |
+| 🏢 **Closed-source Internal Tools** | Professional License | ⚠️ Contact Astrodienst AG |
 
 ### **📚 Additional Resources**
 
 - 📖 [Swiss Ephemeris Official Documentation](https://www.astro.com/swisseph/)
-- ⚖️ [GPL v3 License Text](https://www.gnu.org/licenses/gpl-3.0.html)
+- ⚖️ [AGPL v3 License Text](https://www.gnu.org/licenses/agpl-3.0.html)
 - 🏢 [Commercial Licensing Information](https://www.astro.com/swisseph/swephinfo_e.htm#_Toc46391649)
 
 ### **⚠️ Disclaimer**
 
-The author of `swisseph-wasm` is not affiliated with Astrodienst AG and cannot provide commercial licenses for Swiss Ephemeris. This WebAssembly wrapper is provided "as is" under GPL v3. Users are responsible for ensuring compliance with Swiss Ephemeris licensing terms for their specific use case.
+The author of `swisseph-wasm` is not affiliated with Astrodienst AG and cannot provide commercial licenses for Swiss Ephemeris. This WebAssembly wrapper is provided "as is" under the AGPL v3. Users are responsible for ensuring compliance with Swiss Ephemeris licensing terms for their specific use case. This is not legal advice.
 
 ## 🤝 Contributing
 

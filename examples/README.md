@@ -1,7 +1,21 @@
 # Examples
 
-Runnable examples for **swisseph-wasm**. Two interactive browser pages and two
-Node scripts.
+Runnable examples for **swisseph-wasm**: two starter apps, two interactive
+browser pages and two Node scripts.
+
+## Starter apps
+
+Complete, minimal projects you can copy as a starting point.
+
+| App | What it is |
+| --- | --- |
+| [**vite-app/**](vite-app/) | Browser app built with Vite: date/place form, planets (tropical + sidereal), Ascendant, MC, houses. No Vite config needed. |
+| [**node-app/**](node-app/) | Node.js command-line app printing the same chart. |
+
+```bash
+cd examples/vite-app && npm install && npm run dev
+cd examples/node-app && npm install && npm start
+```
 
 ## Interactive (browser)
 

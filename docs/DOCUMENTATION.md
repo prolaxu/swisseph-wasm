@@ -873,7 +873,7 @@ npm test
 
 ## License
 
-This library is a wrapper around the Swiss Ephemeris, which is licensed under the GNU General Public License (GPL) for non-commercial use. For commercial use, a license from Astrodienst is required.
+This library is licensed under AGPL-3.0-or-later, the same license as the bundled Swiss Ephemeris. Closed-source or commercial use without releasing your source under the AGPL requires a Swiss Ephemeris Professional License from Astrodienst AG.
 
 ## Support
 

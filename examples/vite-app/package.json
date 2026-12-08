@@ -1,0 +1,17 @@
+{
+  "name": "swisseph-wasm-vite-example",
+  "private": true,
+  "type": "module",
+  "description": "Minimal Vite app using swisseph-wasm",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "swisseph-wasm": "file:../.."
+  },
+  "devDependencies": {
+    "vite": "^8.4.1"
+  }
+}

@@ -14,24 +14,25 @@
  * - And much more...
  *
  * @author prolaxu
- * @version 0.1.0
- * @license GPL-3.0-or-later
+ * @version 1.0.0
+ * @license AGPL-3.0-or-later
  *
  * IMPORTANT LICENSING INFORMATION:
  *
  * This library incorporates the Swiss Ephemeris, which is subject to dual licensing:
  *
- * 1. GNU General Public License (GPL) v2 or later
- *    - Free for open source projects
- *    - Requires derivative works to also be GPL licensed
+ * 1. GNU Affero General Public License (AGPL) v3 or later
+ *    - Free to use; your whole project must be AGPL-compatible
+ *    - Network use counts as distribution: users of a web app/API must be
+ *      offered its source code
  *
- * 2. Commercial License (from Astrodienst AG)
+ * 2. Swiss Ephemeris Professional License (from Astrodienst AG)
  *    - Required for proprietary/commercial applications
  *    - Contact: swisseph@astro.ch
  *    - Website: https://www.astro.com/swisseph/
  *
  * For commercial use, you may need to obtain a commercial license for Swiss Ephemeris
- * from Astrodienst AG. This WebAssembly wrapper is provided under GPL v3.
+ * from Astrodienst AG. This WebAssembly wrapper is provided under the AGPL v3.
  *
  * The author is not affiliated with Astrodienst AG and cannot provide commercial
  * licenses for Swiss Ephemeris.
@@ -335,6 +336,65 @@ class SwissEph {
     return this.#module;
   }
 
+  // #region Asset loading (used by initSwissEph)
+  static async #fetchOk(url, what) {
+    let response;
+    try {
+      response = await fetch(url, { credentials: 'same-origin' });
+    } catch (e) {
+      throw new Error(`SwissEph: network error loading ${what} from ${url.href}: ${e.message}`, { cause: e });
+    }
+    if (!response.ok) {
+      throw new Error(`SwissEph: failed to load ${what} from ${url.href} (HTTP ${response.status})`);
+    }
+    return response;
+  }
+
+  static async #compileWasmWeb(url) {
+    const response = await SwissEph.#fetchOk(url, 'swisseph.wasm');
+    if (typeof WebAssembly.compileStreaming === 'function') {
+      try {
+        return await WebAssembly.compileStreaming(response.clone());
+      } catch {
+        // Usually a server sending the wrong MIME type; fall back below.
+      }
+    }
+    return SwissEph.#compile(await response.arrayBuffer(), url);
+  }
+
+  static async #compile(bytes, url) {
+    try {
+      return await WebAssembly.compile(bytes);
+    } catch (e) {
+      throw new Error(`SwissEph: ${url.href} is not a valid swisseph.wasm: ${e.message}`, { cause: e });
+    }
+  }
+
+  static async #fetchDataWeb(url) {
+    const response = await SwissEph.#fetchOk(url, 'swisseph.data');
+    return response.arrayBuffer();
+  }
+
+  static async #readFileNode(url, what) {
+    const { readFile } = await import('node:fs/promises');
+    try {
+      return await readFile(url);
+    } catch (e) {
+      throw new Error(`SwissEph: failed to read ${what} from ${url.href}: ${e.message}`, { cause: e });
+    }
+  }
+
+  static async #compileWasmNode(url) {
+    return SwissEph.#compile(await SwissEph.#readFileNode(url, 'swisseph.wasm'), url);
+  }
+
+  static async #readDataNode(url) {
+    const buf = await SwissEph.#readFileNode(url, 'swisseph.data');
+    // The glue requires a real, unshared ArrayBuffer (not a pooled Buffer view).
+    return buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength);
+  }
+  // #endregion Asset loading
+
   // The most recent error message from the C library, or '' if the last
   // serr-returning call succeeded. Useful when a method returns null / { error }.
   getLastError() {
@@ -359,38 +419,49 @@ class SwissEph {
     return ptr;
   }
 
-  // Initializes the Swiss Ephemeris WebAssembly module
+  // Initializes the Swiss Ephemeris WebAssembly module.
+  //
+  // The wrapper loads swisseph.wasm and swisseph.data itself (in parallel) and
+  // hands them to the Emscripten glue, instead of letting the glue fetch them.
+  // The glue loads the .data file in an un-awaited async task, so a missing or
+  // unreachable file left this promise pending forever; loading it here means
+  // any failure rejects with a clear error instead.
   async initSwissEph() {
-    let moduleConfig = {};
-    
-    // In Node.js environment, we need to help locate the WASM and data files
-    if (typeof process !== 'undefined' && process.versions && process.versions.node) {
-      try {
-        const { fileURLToPath } = await import('url');
-        const { dirname, join } = await import('path');
-        const __filename = fileURLToPath(import.meta.url);
-        const __dirname = dirname(__filename);
-        
-        moduleConfig.locateFile = (path, prefix) => {
-          if (path.endsWith('.data') || path.endsWith('.wasm')) {
-            return join(__dirname, '../wasm', path);
-          }
-          return prefix + path;
-        };
-      } catch (e) {
-        console.warn('Failed to configure path resolution for SwissEph WASM:', e);
-      }
-    } else {
-      // Browser environment
-      moduleConfig.locateFile = (path, prefix) => {
-        if (path.endsWith('.data') || path.endsWith('.wasm')) {
-          return new URL('../wasm/' + path, import.meta.url).href;
-        }
-        return prefix + path;
-      };
-    }
+    // Same test the Emscripten glue uses, so both agree on the environment
+    // (an Electron renderer has process.versions.node but must use fetch).
+    const isNode = !!globalThis.process?.versions?.node && globalThis.process?.type !== 'renderer';
 
-    this.#module = await WasmSwissEph(moduleConfig);
+    // Literal `new URL('...', import.meta.url)` expressions let bundlers
+    // (Vite, Webpack 5, Parcel) detect and emit the two asset files.
+    const wasmUrl = new URL('../wasm/swisseph.wasm', import.meta.url);
+    const dataUrl = new URL('../wasm/swisseph.data', import.meta.url);
+
+    const [wasmModule, data] = await Promise.all([
+      isNode ? SwissEph.#compileWasmNode(wasmUrl) : SwissEph.#compileWasmWeb(wasmUrl),
+      isNode ? SwissEph.#readDataNode(dataUrl) : SwissEph.#fetchDataWeb(dataUrl),
+    ]);
+
+    // The glue never rejects when instantiateWasm fails, so race it against
+    // our own failure signal.
+    let failInit;
+    const failed = new Promise((_, reject) => { failInit = reject; });
+    const moduleConfig = {
+      locateFile: (path, prefix) => {
+        if (path.endsWith('.wasm')) return wasmUrl.href;
+        if (path.endsWith('.data')) return dataUrl.href;
+        return prefix + path;
+      },
+      instantiateWasm: (imports, receiveInstance) => {
+        WebAssembly.instantiate(wasmModule, imports).then(
+          (instance) => receiveInstance(instance),
+          (e) => failInit(new Error(`SwissEph: failed to instantiate swisseph.wasm: ${e.message}`, { cause: e })),
+        );
+        return {};
+      },
+      getPreloadedPackage: () => data,
+    };
+
+    this.#module = await Promise.race([WasmSwissEph(moduleConfig), failed]);
 
     // Ensure HEAP32 is available
     if (!this.SweModule.HEAP32) {

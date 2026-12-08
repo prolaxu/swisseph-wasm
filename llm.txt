@@ -3,8 +3,8 @@
 > High-precision astronomical/astrological calculations for JavaScript. The
 > Swiss Ephemeris C library (v2.10.03) compiled to WebAssembly, with a
 > hand-written wrapper class and complete TypeScript types. Works in Node and
-> the browser. License: GPL-3.0-or-later (Swiss Ephemeris is dual-licensed;
-> commercial use may require a license from Astrodienst AG).
+> the browser. License: AGPL-3.0-or-later (Swiss Ephemeris is dual-licensed
+> AGPL / Professional; closed-source use needs a license from Astrodienst AG).
 
 ## Critical usage rules (read before generating code)
 

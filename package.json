@@ -1,15 +1,18 @@
 {
   "name": "swisseph-wasm",
-  "version": "0.1.0",
-  "description": "High-precision Swiss Ephemeris WebAssembly library for astronomical calculations in JavaScript",
+  "version": "1.0.0",
+  "description": "Swiss Ephemeris for JavaScript & TypeScript: the full API (90+ functions) compiled to WebAssembly and verified against the C library. Planets, houses, sidereal/Vedic, eclipses, fixed stars. Browser + Node.",
   "type": "module",
   "main": "src/swisseph.js",
   "module": "src/swisseph.js",
+  "types": "./types/index.d.ts",
   "exports": {
     ".": {
+      "types": "./types/index.d.ts",
       "import": "./src/swisseph.js",
-      "types": "./types/index.d.ts"
+      "default": "./src/swisseph.js"
     },
+    "./wasm/*": "./wasm/*",
     "./package.json": "./package.json"
   },
   "files": [
@@ -17,6 +20,9 @@
     "wasm/",
     "types/",
     "examples/",
+    "!examples/*/node_modules",
+    "!examples/*/dist",
+    "!examples/*/package-lock.json",
     "docs/",
     "README.md",
     "llm.txt",
@@ -24,8 +30,8 @@
     "LICENSE"
   ],
   "scripts": {
-    "test": "node tests/swisseph.test.js",
-    "prepublishOnly": "node tests/swisseph.test.js",
+    "test": "node tests/swisseph.test.js && node tests/api-compat.test.js",
+    "prepublishOnly": "npm test",
     "demo": "python3 -m http.server 8000",
     "docs": "echo 'Docs in ./docs (start: docs/README.md). Live playground: https://prolaxu.github.io/swisseph-wasm/examples/playground.html'",
     "verify": "bash tools/run_verification.sh"
@@ -44,13 +50,30 @@
     "tropical",
     "birth-chart",
     "horoscope",
-    "celestial-mechanics"
+    "celestial-mechanics",
+    "swisseph",
+    "swiss ephemeris javascript",
+    "typescript",
+    "vedic",
+    "jyotish",
+    "ayanamsa",
+    "lahiri",
+    "nakshatra",
+    "houses",
+    "placidus",
+    "eclipse",
+    "natal-chart",
+    "zodiac",
+    "planets",
+    "moon-phase",
+    "browser",
+    "nodejs"
   ],
   "author": {
     "name": "prolaxu",
     "url": "https://github.com/prolaxu"
   },
-  "license": "GPL-3.0-or-later",
+  "license": "AGPL-3.0-or-later",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/prolaxu/swisseph-wasm.git"
@@ -58,9 +81,9 @@
   "bugs": {
     "url": "https://github.com/prolaxu/swisseph-wasm/issues"
   },
-  "homepage": "https://github.com/prolaxu/swisseph-wasm#readme",
+  "homepage": "https://prolaxu.github.io/swisseph-wasm/",
   "engines": {
-    "node": ">=14.0.0"
+    "node": ">=18.0.0"
   },
   "browser": {
     "src/swisseph.js": "./src/swisseph.js"
