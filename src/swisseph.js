@@ -462,12 +462,6 @@ class SwissEph {
     };
 
     this.#module = await Promise.race([WasmSwissEph(moduleConfig), failed]);
-
-    // Ensure HEAP32 is available
-    if (!this.SweModule.HEAP32) {
-      this.SweModule.HEAP32 = new Int32Array(this.SweModule.HEAPF64.buffer);
-    }
-    
     this.set_ephe_path('sweph');
   }
 

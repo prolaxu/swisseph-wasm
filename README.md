@@ -172,11 +172,10 @@ swe.close();
 
 ### Birth Chart Example
 
-```javascript
-import SwissEph from 'swisseph-wasm';
+[`examples/birth-chart.js`](examples/birth-chart.js) contains a ready-made `BirthChartCalculator` (planets, signs, houses, aspects). Copy it into your project (change its first line to `import SwissEph from 'swisseph-wasm';`), then:
 
-// You can also import the example calculator
-// import { BirthChartCalculator } from 'swisseph-wasm/examples/birth-chart.js';
+```javascript
+import { BirthChartCalculator } from './birth-chart.js';
 
 const calculator = new BirthChartCalculator();
 

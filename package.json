@@ -84,8 +84,5 @@
   "homepage": "https://prolaxu.github.io/swisseph-wasm/",
   "engines": {
     "node": ">=18.0.0"
-  },
-  "browser": {
-    "src/swisseph.js": "./src/swisseph.js"
   }
 }
