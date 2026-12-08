@@ -22,8 +22,6 @@ jobs:
       - run: npm install
       - name: Test suite
         run: npm test
-      - name: llms.txt matches llm.txt
-        run: cmp llm.txt llms.txt
       - name: Type-check (tsc --strict)
         run: npx -y -p typescript tsc --noEmit --strict types/index.d.ts
 

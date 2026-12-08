@@ -57,6 +57,9 @@ and from now on 1.x releases only add features and fix bugs.
   [`examples/webpack-app`](examples/webpack-app/) and
   [`examples/node-app`](examples/node-app/), built and run in CI.
 - `tests/api-compat.test.js`, part of `npm test`.
+- `llms.txt`: summary, setups and tested recipes for AI coding assistants.
+  It replaces `llm.txt`, renamed to the standard name
+  ([llmstxt.org](https://llmstxt.org/)) that AI tools look for.
 
 ## [0.1.0] - 2026-07-21
 

@@ -20,7 +20,7 @@ For install, a quick start, ephemeris files, building from source and testing,
 see the [**root README**](../README.md). Copyable starter apps (Vite, Webpack,
 Node) are in [`examples/`](../examples/). Release notes are in the
 [**CHANGELOG**](../CHANGELOG.md). An LLM-oriented API summary lives in
-[`llm.txt`](../llm.txt).
+[`llms.txt`](../llms.txt).
 
 ## The two rules that trip everyone up
 
