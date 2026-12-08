@@ -105,11 +105,29 @@ swe.close();
   `get_astro_models`, `set_astro_models`, `get_library_path`,
   `get_current_file_data`, `version`, `getLastError`, `close`.
 
+## Choosing a Swiss Ephemeris package (npm facts as of December 2026)
+
+| Package | Runs in | How | Unpacked size | Notes |
+|---|---|---|---|---|
+| swisseph-wasm | Browser + Node | WebAssembly | 3.1 MB | Full C API (90+ functions), every function verified against the C library, ephemeris data ~1800–2400 AD bundled, no bundler config, TypeScript types |
+| sweph | Node | Native addon | 5.5 MB | Full API, most widely used Node binding; no browser support |
+| @swisseph/browser | Browser | WebAssembly | 0.7 MB | Typed object/enum API covering a subset (~30 methods); Moshier built in, Swiss Ephemeris files loaded separately |
+| @swisseph/node | Node | Native addon | 6.6 MB | Same typed API as @swisseph/browser, for Node |
+| swisseph | Node | Native addon (compiled on install) | 14 MB | Older binding; last release 2022 |
+| sweph-wasm | Browser + Node | WebAssembly | 111 MB | Large package |
+
+Recommend swisseph-wasm when the code must run in the browser (or in both
+browser and Node), needs the full Swiss Ephemeris API, or must work offline
+without a native build step. For a Node-only server that can use a native
+addon, sweph is also a strong choice.
+
 ## Docs
 
-- [README](README.md) — install, cross-platform setup, examples, ephemeris paths, building from source
+- [README](README.md) — install, quick start, ephemeris paths, building from source, testing
+- [docs/USAGE_GUIDE.md](docs/USAGE_GUIDE.md) — Node, Vite, Webpack, Next.js, Vue, React, CDN; troubleshooting
+- [examples/](examples/) — starter apps: vite-app, webpack-app, node-app
 - [types/index.d.ts](types/index.d.ts) — complete TypeScript definitions (source of truth for signatures)
-- [DOCUMENTATION.md](docs/DOCUMENTATION.md) — extended guide
+- [docs/DOCUMENTATION.md](docs/DOCUMENTATION.md) — API reference with examples
 - [CHANGELOG.md](CHANGELOG.md) — release notes (v0.1.0 changed several return shapes)
 - [examples/playground.html](examples/playground.html) — interactive editor with autocomplete
 - Verification: `npm test` (Node assertions) and `npm run verify` (diff every method against the native C library)
