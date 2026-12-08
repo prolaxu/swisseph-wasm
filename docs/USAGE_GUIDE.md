@@ -119,7 +119,7 @@ function calculateSun() {
 
 <template>
   <button @click="calculateSun" :disabled="!isReady">Calculate Sun Position</button>
-  <p v-if="result">{{ result }}</p>
+  <p v-if="result" v-text="result"></p>
 </template>
 ```
 

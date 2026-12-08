@@ -100,6 +100,27 @@ For a full birth chart (planets, signs, houses, aspects), see [`examples/birth-c
 
 Using swisseph-wasm 0.x with Vite? See the [legacy Vite config](docs/USAGE_GUIDE.md#vite).
 
+## ⚖️ How it compares
+
+There are several Swiss Ephemeris packages for JavaScript. They differ mainly
+in where they run and how much of the C library they expose:
+
+| Package | Runs in | How | Unpacked size | Notes |
+|---|---|---|---|---|
+| **swisseph-wasm** | Browser + Node | WebAssembly | 3.1 MB | Full C API (90+ functions), every function verified against the C library, ephemeris data for ~1800–2400 AD bundled, no bundler config |
+| [`sweph`](https://www.npmjs.com/package/sweph) | Node | Native addon | 5.5 MB | Full API, the most widely used Node binding; no browser support |
+| [`@swisseph/browser`](https://www.npmjs.com/package/@swisseph/browser) | Browser | WebAssembly | 0.7 MB | Friendly typed API covering a subset (~30 methods); Moshier built in, Swiss Ephemeris files loaded separately |
+| [`@swisseph/node`](https://www.npmjs.com/package/@swisseph/node) | Node | Native addon | 6.6 MB | Same typed API as `@swisseph/browser`, for Node |
+| [`swisseph`](https://www.npmjs.com/package/swisseph) | Node | Native addon (compiled on install) | 14 MB | Older binding; last release in 2022 |
+| [`sweph-wasm`](https://www.npmjs.com/package/sweph-wasm) | Browser + Node | WebAssembly | 111 MB | Large package |
+
+Sizes are from npm as of December 2026.
+
+**Choose swisseph-wasm** when you need the same code in the browser and in
+Node, the full Swiss Ephemeris API, or a library that works offline with no
+native build step. For a Node-only server where you can use a native addon,
+`sweph` is also a strong choice.
+
 ## 📚 Documentation
 
 | Document | What's in it |
