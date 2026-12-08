@@ -1,6 +1,6 @@
 # Examples
 
-Runnable examples for **swisseph-wasm**: two starter apps, two interactive
+Runnable examples for **swisseph-wasm**: three starter apps, two interactive
 browser pages and two Node scripts.
 
 ## Starter apps
@@ -10,10 +10,12 @@ Complete, minimal projects you can copy as a starting point.
 | App | What it is |
 | --- | --- |
 | [**vite-app/**](vite-app/) | Browser app built with Vite: date/place form, planets (tropical + sidereal), Ascendant, MC, houses. No Vite config needed. |
+| [**webpack-app/**](webpack-app/) | The same browser app built with Webpack 5. No swisseph-specific Webpack config needed. |
 | [**node-app/**](node-app/) | Node.js command-line app printing the same chart. |
 
 ```bash
 cd examples/vite-app && npm install && npm run dev
+cd examples/webpack-app && npm install && npm run dev
 cd examples/node-app && npm install && npm start
 ```
 

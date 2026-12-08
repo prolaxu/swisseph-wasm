@@ -376,7 +376,8 @@ class SwissEph {
   }
 
   static async #readFileNode(url, what) {
-    const { readFile } = await import('node:fs/promises');
+    // Node-only; the comments stop Webpack/Vite from trying to bundle it.
+    const { readFile } = await import(/* webpackIgnore: true */ /* @vite-ignore */ 'node:fs/promises');
     try {
       return await readFile(url);
     } catch (e) {

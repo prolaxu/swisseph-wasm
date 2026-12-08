@@ -51,7 +51,7 @@ const [sunLongitude] = swe.calc_ut(jd, swe.SE_SUN, swe.SEFLG_SWIEPH);
 
 **Playground** (live code editor with autocomplete on the full API): [prolaxu.github.io/swisseph-wasm/examples/playground.html](https://prolaxu.github.io/swisseph-wasm/examples/playground.html)
 
-**Starter apps** you can copy: [Vite app](examples/vite-app/) (browser) and [Node app](examples/node-app/).
+**Starter apps** you can copy: [Vite app](examples/vite-app/), [Webpack app](examples/webpack-app/) (browser) and [Node app](examples/node-app/).
 
 Experience all features including:
 - 🌍 Real-time planetary positions
@@ -389,25 +389,10 @@ export default AstrologyCalculator;
 </html>
 ```
 
-### Webpack Configuration
-If using Webpack, add this to your `webpack.config.js`:
+### Webpack
+**No configuration needed** (since 1.0.0, tested with Webpack 5.113). Webpack emits `swisseph.wasm` and `swisseph.data` as assets automatically. See the complete [Webpack example app](examples/webpack-app/).
 
-```javascript
-module.exports = {
-  // ... other config
-  experiments: {
-    asyncWebAssembly: true,
-  },
-  module: {
-    rules: [
-      {
-        test: /\.wasm$/,
-        type: 'webassembly/async',
-      },
-    ],
-  },
-};
-```
+> Don't add `experiments.asyncWebAssembly` or a `webassembly/async` rule for `.wasm`: swisseph-wasm loads its `.wasm` file by URL, and that rule makes the build fail.
 
 ## 📚 Documentation
 
@@ -419,7 +404,7 @@ module.exports = {
 | [**docs/USAGE_GUIDE.md**](docs/USAGE_GUIDE.md) | Framework/platform integration (Node, Vite, React, Vue, Next.js, CDN) |
 | [**Playground**](https://prolaxu.github.io/swisseph-wasm/examples/playground.html) | Live editor with autocomplete on the full API |
 | [**examples/README.md**](examples/README.md) | Example usage patterns |
-| [**Vite app**](examples/vite-app/) / [**Node app**](examples/node-app/) | Minimal starter projects |
+| [**Vite app**](examples/vite-app/) / [**Webpack app**](examples/webpack-app/) / [**Node app**](examples/node-app/) | Minimal starter projects |
 | [**tests/README.md**](tests/README.md) | Test suite documentation |
 
 ## 🎯 Core Capabilities

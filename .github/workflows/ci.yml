@@ -45,6 +45,12 @@ jobs:
           npm install
           npm run build
           ls dist/assets/*.wasm dist/assets/*.data
+      - name: Webpack example app (production build)
+        working-directory: examples/webpack-app
+        run: |
+          npm install
+          npm run build
+          ls dist/*.wasm dist/*.data
 
   # Compile the vendored C library natively and diff every wrapped method
   # against it. Proves the WASM wrappers' argument marshaling is correct.
