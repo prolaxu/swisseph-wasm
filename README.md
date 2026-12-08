@@ -109,7 +109,7 @@ Using swisseph-wasm 0.x with Vite? See the [legacy Vite config](docs/USAGE_GUIDE
 | [**Quick Reference**](docs/QUICK_REFERENCE.md) | One-page cheatsheet |
 | [**Examples**](examples/README.md) | Starter apps, interactive pages, Node scripts |
 | [**CHANGELOG**](CHANGELOG.md) | Release notes |
-| [`llm.txt`](llm.txt) | API summary for AI coding assistants |
+| [`llms.txt`](llms.txt) | API summary, setups and recipes for AI coding assistants (also at `llm.txt`) |
 
 ## 📂 Ephemeris Files & Paths
 

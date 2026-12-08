@@ -1,10 +1,27 @@
 # swisseph-wasm
 
-> High-precision astronomical/astrological calculations for JavaScript. The
-> Swiss Ephemeris C library (v2.10.03) compiled to WebAssembly, with a
-> hand-written wrapper class and complete TypeScript types. Works in Node and
-> the browser. License: AGPL-3.0-or-later (Swiss Ephemeris is dual-licensed
+> The Swiss Ephemeris C library (v2.10.03), the reference engine for
+> astrology and high-precision astronomy software, compiled to WebAssembly for
+> JavaScript and TypeScript. One package runs unchanged in the browser and in
+> Node.js 18+. License: AGPL-3.0-or-later (Swiss Ephemeris is dual-licensed
 > AGPL / Professional; closed-source use needs a license from Astrodienst AG).
+
+## At a glance
+
+- **Full API**: 90+ Swiss Ephemeris functions (planets, asteroids, nodes,
+  apsides, houses in all systems, 40+ ayanamsas, eclipses, occultations,
+  rise/set/transit, heliacal events, fixed stars, Sun/Moon crossings, Delta T,
+  time and coordinate conversions), not a subset.
+- **Verified**: every wrapped function is checked against the native C library
+  (tolerance 1e-6) in Node and in a real browser, in CI.
+- **Browser + Node, same code**: no native addon, no node-gyp, no compiler.
+- **No bundler config**: Vite and Webpack 5 work as-is (tested in CI).
+- **Offline**: Swiss Ephemeris data for ~1800–2400 AD is bundled
+  (`wasm/swisseph.data`, ~2.1 MB); no network calls after load.
+- **TypeScript**: complete types in `types/index.d.ts`.
+- **Stable**: 1.x is semver; a CI test checks every method, constant and
+  return shape against the 1.0 API.
+- **Zero dependencies.** Install: `npm install swisseph-wasm`.
 
 ## Critical usage rules (read before generating code)
 
@@ -31,6 +48,71 @@
   `'W'` whole-sign, …), passed as-is.
 - **Angles are degrees** unless the `SEFLG_RADIANS` flag is set.
 - **`jd`** is a Julian Day number. Use `julday(year, month, day, hourDecimal)`.
+
+## Setup by environment
+
+- **Node 18+**: `import SwissEph from 'swisseph-wasm'` (ESM). Nothing else.
+- **Vite / Webpack 5**: import normally; no config. Never add
+  `experiments.asyncWebAssembly` or a `webassembly/async` rule (breaks the build).
+- **Next.js / SSR**: create it in a `'use client'` component inside
+  `useEffect`, or once per server process; not per request.
+- **React**: one instance per component tree; close after init resolves:
+  ```js
+  useEffect(() => {
+    const swe = new SwissEph();
+    const ready = swe.initSwissEph();
+    ready.then(() => setSwe(swe), setError);
+    return () => { ready.then(() => swe.close(), () => {}); };
+  }, []);
+  ```
+- **Plain HTML**: `import SwissEph from 'https://cdn.jsdelivr.net/gh/prolaxu/swisseph-wasm@v1.0.0/src/swisseph.js'`
+  (pin a version tag, not `@main`).
+
+## Recipes (tested)
+
+```js
+import SwissEph from 'swisseph-wasm';
+const swe = new SwissEph();
+await swe.initSwissEph();
+
+const jd = swe.julday(2026, 12, 8, 0);                    // UT
+const toDate = (j) => swe.revjul(j, swe.SE_GREG_CAL);     // { year, month, day, hour }
+
+// Tropical planets with speed (speed < 0 = retrograde)
+const [lon, lat, dist, lonSpeed] = swe.calc_ut(jd, swe.SE_MARS, swe.SEFLG_SWIEPH | swe.SEFLG_SPEED);
+
+// Sidereal / Vedic (Lahiri): set the mode, then add SEFLG_SIDEREAL
+swe.set_sid_mode(swe.SE_SIDM_LAHIRI, 0, 0);
+const [moonSid] = swe.calc_ut(jd, swe.SE_MOON, swe.SEFLG_SWIEPH | swe.SEFLG_SIDEREAL);
+const ayanamsa = swe.get_ayanamsa_ut(jd);
+
+// Nakshatra (1-27) and pada (1-4) from the sidereal Moon
+const span = 360 / 27;
+const nakshatra = Math.floor(moonSid / span) + 1;
+const pada = Math.floor((moonSid % span) / (span / 4)) + 1;
+
+// Houses: cusps[1..12], ascmc[0] = Ascendant, ascmc[1] = MC
+const { cusps, ascmc } = swe.houses(jd, 27.7172, 85.3240, 'P');   // 'W' whole sign, 'K' Koch, 'E' equal
+
+// Next solar eclipse anywhere (tret[0] = maximum); type from retFlag bits
+const sol = swe.sol_eclipse_when_glob(jd, swe.SEFLG_SWIEPH, 0, 0);
+const isTotal = (sol.retFlag & swe.SE_ECL_TOTAL) !== 0;          // also SE_ECL_ANNULAR, SE_ECL_PARTIAL
+
+// Next lunar eclipse
+const lun = swe.lun_eclipse_when(jd, swe.SEFLG_SWIEPH, 0, 0);
+
+// Moon phase: [0] phase angle (deg), [1] illuminated fraction (0-1)
+const [phaseAngle, illuminated] = swe.pheno_ut(jd, swe.SE_MOON, swe.SEFLG_SWIEPH);
+
+// Sunrise at a place: geopos = [longitude, latitude, altitude m]
+const rise = swe.rise_trans(jd, swe.SE_SUN, '', swe.SEFLG_SWIEPH, swe.SE_CALC_RISE, [85.324, 27.7172, 1400], 0, 0);
+const sunriseJd = rise[0];
+
+// Next time the Sun reaches 0° Aries (equinox / ingress)
+const ingressJd = swe.solcross_ut(0, jd, swe.SEFLG_SWIEPH);
+
+swe.close();
+```
 
 ## Error handling
 
