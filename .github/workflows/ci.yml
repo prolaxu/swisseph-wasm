@@ -25,6 +25,33 @@ jobs:
       - name: Type-check (tsc --strict)
         run: npx -y -p typescript tsc --noEmit --strict types/index.d.ts
 
+  # Install and run the example apps against this checkout: proves the package
+  # works as a real dependency in Node and through a bundler (Vite).
+  examples:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Node example app
+        working-directory: examples/node-app
+        run: |
+          npm install
+          node index.js 1990-05-15T14:30:00Z 40.7128 -74.0060 | grep -q "Sun          24°29' Taurus"
+      - name: Vite example app (production build)
+        working-directory: examples/vite-app
+        run: |
+          npm install
+          npm run build
+          ls dist/assets/*.wasm dist/assets/*.data
+      - name: Webpack example app (production build)
+        working-directory: examples/webpack-app
+        run: |
+          npm install
+          npm run build
+          ls dist/*.wasm dist/*.data
+
   # Compile the vendored C library natively and diff every wrapped method
   # against it. Proves the WASM wrappers' argument marshaling is correct.
   verify:

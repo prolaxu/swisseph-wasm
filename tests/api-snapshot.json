@@ -1,0 +1,584 @@
+{
+  "methods": [
+    "azalt",
+    "azalt_rev",
+    "calc",
+    "calc_pctr",
+    "calc_ut",
+    "close",
+    "cotrans",
+    "cotrans_sp",
+    "cs2degstr",
+    "cs2lonlatstr",
+    "cs2timestr",
+    "csnorm",
+    "csroundsec",
+    "d2l",
+    "date_conversion",
+    "day_of_week",
+    "deg_midp",
+    "degnorm",
+    "deltat",
+    "deltat_ex",
+    "difcs2n",
+    "difcsn",
+    "difdeg2n",
+    "difdegn",
+    "difrad2n",
+    "fixstar",
+    "fixstar2",
+    "fixstar2_mag",
+    "fixstar2_ut",
+    "fixstar_mag",
+    "fixstar_ut",
+    "gauquelin_sector",
+    "getLastError",
+    "get_astro_models",
+    "get_ayanamsa",
+    "get_ayanamsa_ex",
+    "get_ayanamsa_ex_ut",
+    "get_ayanamsa_name",
+    "get_ayanamsa_ut",
+    "get_current_file_data",
+    "get_library_path",
+    "get_orbital_elements",
+    "get_planet_name",
+    "get_tid_acc",
+    "heliacal_pheno_ut",
+    "heliacal_ut",
+    "helio_cross",
+    "helio_cross_ut",
+    "house_name",
+    "house_pos",
+    "houses",
+    "houses_armc",
+    "houses_armc_ex2",
+    "houses_ex",
+    "houses_ex2",
+    "initSwissEph",
+    "jdet_to_utc",
+    "jdut1_to_utc",
+    "julday",
+    "lat_to_lmt",
+    "lmt_to_lat",
+    "lun_eclipse_how",
+    "lun_eclipse_when",
+    "lun_eclipse_when_loc",
+    "lun_occult_when_glob",
+    "lun_occult_when_loc",
+    "lun_occult_where",
+    "mooncross",
+    "mooncross_node",
+    "mooncross_node_ut",
+    "mooncross_ut",
+    "nod_aps",
+    "nod_aps_ut",
+    "orbit_max_min_true_distance",
+    "pheno",
+    "pheno_ut",
+    "rad_midp",
+    "radnorm",
+    "refrac",
+    "refrac_extended",
+    "revjul",
+    "rise_trans",
+    "rise_trans_true_hor",
+    "set_astro_models",
+    "set_delta_t_userdef",
+    "set_ephe_path",
+    "set_interpolate_nut",
+    "set_jpl_file",
+    "set_lapse_rate",
+    "set_sid_mode",
+    "set_tid_acc",
+    "set_topo",
+    "sidtime",
+    "sidtime0",
+    "sol_eclipse_how",
+    "sol_eclipse_when_glob",
+    "sol_eclipse_when_loc",
+    "sol_eclipse_where",
+    "solcross",
+    "solcross_ut",
+    "split_deg",
+    "time_equ",
+    "utc_time_zone",
+    "utc_to_jd",
+    "version",
+    "vis_limit_mag"
+  ],
+  "constants": {
+    "SEFLG_ASTROMETRIC": 1536,
+    "SEFLG_BARYCTR": 16384,
+    "SEFLG_DEFAULTEPH": 2,
+    "SEFLG_DPSIDEPS_1980": 262144,
+    "SEFLG_EQUATORIAL": 2048,
+    "SEFLG_HELCTR": 8,
+    "SEFLG_ICRS": 131072,
+    "SEFLG_J2000": 32,
+    "SEFLG_JPLEPH": 1,
+    "SEFLG_JPLHOR": 262144,
+    "SEFLG_JPLHOR_APPROX": 524288,
+    "SEFLG_MOSEPH": 4,
+    "SEFLG_NOABERR": 1024,
+    "SEFLG_NOGDEFL": 512,
+    "SEFLG_NONUT": 64,
+    "SEFLG_ORBEL_AA": 32768,
+    "SEFLG_RADIANS": 8192,
+    "SEFLG_SIDEREAL": 65536,
+    "SEFLG_SPEED": 256,
+    "SEFLG_SPEED3": 128,
+    "SEFLG_SWIEPH": 2,
+    "SEFLG_TOPOCTR": 32768,
+    "SEFLG_TRUEPOS": 16,
+    "SEFLG_XYZ": 4096,
+    "SE_ACRONYCHAL_RISING": 5,
+    "SE_ACRONYCHAL_SETTING": 6,
+    "SE_ADMETOS": 45,
+    "SE_APOLLON": 44,
+    "SE_APP_TO_TRUE": 1,
+    "SE_ARMC": 2,
+    "SE_ASC": 0,
+    "SE_AST_OFFSET": 10000,
+    "SE_AUNIT_TO_KM": 149597870.7,
+    "SE_AUNIT_TO_LIGHTYEAR": 0.000015812507409819728,
+    "SE_AUNIT_TO_PARSEC": 0.000004848136811095274,
+    "SE_BIT_ASTRO_TWILIGHT": 4096,
+    "SE_BIT_CIVIL_TWILIGHT": 1024,
+    "SE_BIT_DISC_BOTTOM": 8192,
+    "SE_BIT_DISC_CENTER": 256,
+    "SE_BIT_FIXED_DISC_SIZE": 16384,
+    "SE_BIT_GEOCTR_NO_ECL_LAT": 128,
+    "SE_BIT_NAUTIC_TWILIGHT": 2048,
+    "SE_BIT_NO_REFRACTION": 512,
+    "SE_CALC_ITRANSIT": 8,
+    "SE_CALC_MTRANSIT": 4,
+    "SE_CALC_RISE": 1,
+    "SE_CALC_SET": 2,
+    "SE_CERES": 17,
+    "SE_CHIRON": 15,
+    "SE_COASC1": 5,
+    "SE_COASC2": 6,
+    "SE_COMET_OFFSET": 1000,
+    "SE_COSMICAL_SETTING": 6,
+    "SE_CUPIDO": 40,
+    "SE_EARTH": 14,
+    "SE_ECL2HOR": 0,
+    "SE_ECL_1ST_VISIBLE": 512,
+    "SE_ECL_2ND_VISIBLE": 1024,
+    "SE_ECL_3RD_VISIBLE": 2048,
+    "SE_ECL_4TH_VISIBLE": 4096,
+    "SE_ECL_ALLTYPES_LUNAR": 84,
+    "SE_ECL_ALLTYPES_SOLAR": 63,
+    "SE_ECL_ANNULAR": 8,
+    "SE_ECL_ANNULAR_TOTAL": 32,
+    "SE_ECL_CENTRAL": 1,
+    "SE_ECL_MAX_VISIBLE": 256,
+    "SE_ECL_NONCENTRAL": 2,
+    "SE_ECL_NUT": -1,
+    "SE_ECL_OCC_BEG_DAYLIGHT": 8192,
+    "SE_ECL_OCC_END_DAYLIGHT": 16384,
+    "SE_ECL_ONE_TRY": 32768,
+    "SE_ECL_PARTBEG_VISIBLE": 512,
+    "SE_ECL_PARTEND_VISIBLE": 4096,
+    "SE_ECL_PARTIAL": 16,
+    "SE_ECL_PENUMBBEG_VISIBLE": 8192,
+    "SE_ECL_PENUMBEND_VISIBLE": 16384,
+    "SE_ECL_PENUMBRAL": 64,
+    "SE_ECL_TOTAL": 4,
+    "SE_ECL_TOTBEG_VISIBLE": 1024,
+    "SE_ECL_TOTEND_VISIBLE": 2048,
+    "SE_ECL_VISIBLE": 128,
+    "SE_EQU2HOR": 1,
+    "SE_EQUASC": 4,
+    "SE_EVENING_FIRST": 3,
+    "SE_EVENING_LAST": 2,
+    "SE_FICT_MAX": 999,
+    "SE_FICT_OFFSET": 40,
+    "SE_FICT_OFFSET_1": 39,
+    "SE_FIXSTAR": -10,
+    "SE_GREG_CAL": 1,
+    "SE_HADES": 41,
+    "SE_HARRINGTON": 50,
+    "SE_HELFLAG_AVKIND": 491520,
+    "SE_HELFLAG_AVKIND_MIN7": 131072,
+    "SE_HELFLAG_AVKIND_MIN9": 262144,
+    "SE_HELFLAG_AVKIND_PTO": 65536,
+    "SE_HELFLAG_AVKIND_VR": 32768,
+    "SE_HELFLAG_HIGH_PRECISION": 256,
+    "SE_HELFLAG_LONG_SEARCH": 128,
+    "SE_HELFLAG_NO_DETAILS": 1024,
+    "SE_HELFLAG_OPTICAL_PARAMS": 512,
+    "SE_HELFLAG_SEARCH_1_PERIOD": 2048,
+    "SE_HELFLAG_VISLIM_DARK": 4096,
+    "SE_HELFLAG_VISLIM_NOMOON": 8192,
+    "SE_HELFLAG_VISLIM_PHOTOPIC": 16384,
+    "SE_HELIACAL_RISING": 1,
+    "SE_HELIACAL_SETTING": 2,
+    "SE_HOR2ECL": 0,
+    "SE_HOR2EQU": 1,
+    "SE_INTP_APOG": 21,
+    "SE_INTP_PERG": 22,
+    "SE_ISIS": 48,
+    "SE_JUL_CAL": 0,
+    "SE_JUNO": 19,
+    "SE_JUPITER": 5,
+    "SE_KRONOS": 43,
+    "SE_MARS": 4,
+    "SE_MAX_STNAME": 256,
+    "SE_MC": 1,
+    "SE_MEAN_APOG": 12,
+    "SE_MEAN_NODE": 10,
+    "SE_MERCURY": 2,
+    "SE_MIXEDOPIC_FLAG": 2,
+    "SE_MOON": 1,
+    "SE_MORNING_FIRST": 1,
+    "SE_MORNING_LAST": 4,
+    "SE_NALL_NAT_POINTS": 38,
+    "SE_NASCMC": 8,
+    "SE_NEPTUNE": 8,
+    "SE_NEPTUNE_ADAMS": 52,
+    "SE_NEPTUNE_LEVERRIER": 51,
+    "SE_NFICT_ELEM": 15,
+    "SE_NIBIRU": 49,
+    "SE_NODBIT_FOPOINT": 256,
+    "SE_NODBIT_MEAN": 1,
+    "SE_NODBIT_OSCU": 2,
+    "SE_NODBIT_OSCU_BAR": 4,
+    "SE_NPLANETS": 23,
+    "SE_NSIDM_PREDEF": 43,
+    "SE_OSCU_APOG": 13,
+    "SE_PALLAS": 18,
+    "SE_PHOLUS": 16,
+    "SE_PHOTOPIC_FLAG": 0,
+    "SE_PLUTO": 9,
+    "SE_PLUTO_LOWELL": 53,
+    "SE_PLUTO_PICKERING": 54,
+    "SE_POLASC": 7,
+    "SE_POSEIDON": 47,
+    "SE_PROSERPINA": 57,
+    "SE_SATURN": 6,
+    "SE_SCOTOPIC_FLAG": 1,
+    "SE_SIDBITS": 256,
+    "SE_SIDBIT_ECL_T0": 256,
+    "SE_SIDBIT_SSY_PLANE": 512,
+    "SE_SIDBIT_USER_UT": 1024,
+    "SE_SIDM_ALDEBARAN_15TAU": 14,
+    "SE_SIDM_ARYABHATA": 23,
+    "SE_SIDM_ARYABHATA_522": 37,
+    "SE_SIDM_ARYABHATA_MSUN": 24,
+    "SE_SIDM_B1950": 20,
+    "SE_SIDM_BABYL_BRITTON": 38,
+    "SE_SIDM_BABYL_ETPSC": 13,
+    "SE_SIDM_BABYL_HUBER": 12,
+    "SE_SIDM_BABYL_KUGLER1": 9,
+    "SE_SIDM_BABYL_KUGLER2": 10,
+    "SE_SIDM_BABYL_KUGLER3": 11,
+    "SE_SIDM_DELUCE": 2,
+    "SE_SIDM_DJWHAL_KHUL": 6,
+    "SE_SIDM_FAGAN_BRADLEY": 0,
+    "SE_SIDM_GALALIGN_MARDYKS": 34,
+    "SE_SIDM_GALCENT_0SAG": 17,
+    "SE_SIDM_GALCENT_COCHRANE": 40,
+    "SE_SIDM_GALCENT_MULA_WILHELM": 36,
+    "SE_SIDM_GALCENT_RGILBRAND": 30,
+    "SE_SIDM_GALEQU_FIORENZA": 41,
+    "SE_SIDM_GALEQU_IAU1958": 31,
+    "SE_SIDM_GALEQU_MULA": 33,
+    "SE_SIDM_GALEQU_TRUE": 32,
+    "SE_SIDM_HIPPARCHOS": 15,
+    "SE_SIDM_J1900": 19,
+    "SE_SIDM_J2000": 18,
+    "SE_SIDM_JN_BHASIN": 8,
+    "SE_SIDM_KRISHNAMURTI": 5,
+    "SE_SIDM_LAHIRI": 1,
+    "SE_SIDM_RAMAN": 3,
+    "SE_SIDM_SASSANIAN": 16,
+    "SE_SIDM_SS_CITRA": 26,
+    "SE_SIDM_SS_REVATI": 25,
+    "SE_SIDM_SURYASIDDHANTA": 21,
+    "SE_SIDM_SURYASIDDHANTA_MSUN": 22,
+    "SE_SIDM_TRUE_CITRA": 27,
+    "SE_SIDM_TRUE_MULA": 35,
+    "SE_SIDM_TRUE_PUSHYA": 29,
+    "SE_SIDM_TRUE_REVATI": 28,
+    "SE_SIDM_TRUE_SHEORAN": 39,
+    "SE_SIDM_USER": 255,
+    "SE_SIDM_USHASHASHI": 4,
+    "SE_SIDM_VALENS_MOON": 42,
+    "SE_SIDM_YUKTESHWAR": 7,
+    "SE_SPLIT_DEG_KEEP_DEG": 32,
+    "SE_SPLIT_DEG_KEEP_SIGN": 16,
+    "SE_SPLIT_DEG_NAKSHATRA": 1024,
+    "SE_SPLIT_DEG_ROUND_DEG": 4,
+    "SE_SPLIT_DEG_ROUND_MIN": 2,
+    "SE_SPLIT_DEG_ROUND_SEC": 1,
+    "SE_SPLIT_DEG_ZODIACAL": 8,
+    "SE_SUN": 0,
+    "SE_TRUE_NODE": 11,
+    "SE_TRUE_TO_APP": 0,
+    "SE_URANUS": 7,
+    "SE_VARUNA": 30000,
+    "SE_VENUS": 3,
+    "SE_VERTEX": 3,
+    "SE_VESTA": 20,
+    "SE_VULCAN": 55,
+    "SE_VULKANUS": 46,
+    "SE_WALDEMATH": 58,
+    "SE_WHITE_MOON": 56,
+    "SE_ZEUS": 42,
+    "SIMULATE_VICTORVB": 1,
+    "TJD_INVALID": 99999999
+  },
+  "shapes": {
+    "azalt": [
+      "{\"apparentAltitude\":\"number\",\"azimuth\":\"number\",\"trueAltitude\":\"number\"}"
+    ],
+    "azalt_rev": [
+      "{\"dec\":\"number\",\"distance\":\"number\",\"ra\":\"number\"}"
+    ],
+    "calc": [
+      "{\"distance\":\"number\",\"distanceSpeed\":\"number\",\"latitude\":\"number\",\"latitudeSpeed\":\"number\",\"longitude\":\"number\",\"longitudeSpeed\":\"number\"}"
+    ],
+    "calc_pctr": [
+      "\"Float64Array(6)\""
+    ],
+    "calc_ut": [
+      "\"Float64Array(6)\""
+    ],
+    "cotrans": [
+      "\"Array(3)<number>\""
+    ],
+    "cotrans_sp": [
+      "\"Array(6)<number>\""
+    ],
+    "cs2degstr": [
+      "\"string\""
+    ],
+    "cs2lonlatstr": [
+      "\"string\""
+    ],
+    "cs2timestr": [
+      "\"string\""
+    ],
+    "csnorm": [
+      "\"number\""
+    ],
+    "csroundsec": [
+      "\"number\""
+    ],
+    "d2l": [
+      "\"number\""
+    ],
+    "date_conversion": [
+      "\"number\""
+    ],
+    "day_of_week": [
+      "\"number\""
+    ],
+    "deg_midp": [
+      "\"number\""
+    ],
+    "degnorm": [
+      "\"number\""
+    ],
+    "deltat": [
+      "\"number\""
+    ],
+    "deltat_ex": [
+      "\"number\""
+    ],
+    "difcs2n": [
+      "\"number\""
+    ],
+    "difcsn": [
+      "\"number\""
+    ],
+    "difdeg2n": [
+      "\"number\""
+    ],
+    "difdegn": [
+      "\"number\""
+    ],
+    "difrad2n": [
+      "\"number\""
+    ],
+    "fixstar": [
+      "\"Float64Array(6)\""
+    ],
+    "fixstar2": [
+      "\"Float64Array(6)\""
+    ],
+    "fixstar2_mag": [
+      "\"number\""
+    ],
+    "fixstar2_ut": [
+      "\"Float64Array(6)\""
+    ],
+    "fixstar_mag": [
+      "\"number\""
+    ],
+    "fixstar_ut": [
+      "\"Float64Array(6)\""
+    ],
+    "gauquelin_sector": [
+      "\"number\""
+    ],
+    "get_ayanamsa": [
+      "\"number\""
+    ],
+    "get_ayanamsa_ex": [
+      "\"number\""
+    ],
+    "get_ayanamsa_ex_ut": [
+      "\"number\""
+    ],
+    "get_ayanamsa_name": [
+      "\"string\""
+    ],
+    "get_ayanamsa_ut": [
+      "\"number\""
+    ],
+    "get_current_file_data": [
+      "{\"denum\":\"number\",\"end\":\"number\",\"path\":\"string\",\"start\":\"number\"}"
+    ],
+    "get_orbital_elements": [
+      "\"Float64Array(50)\""
+    ],
+    "get_planet_name": [
+      "\"string\""
+    ],
+    "get_tid_acc": [
+      "\"number\""
+    ],
+    "helio_cross": [
+      "\"number\""
+    ],
+    "helio_cross_ut": [
+      "\"number\""
+    ],
+    "house_name": [
+      "\"string\""
+    ],
+    "house_pos": [
+      "\"number\""
+    ],
+    "houses": [
+      "{\"ascmc\":\"Float64Array(10)\",\"cusps\":\"Float64Array(13)\"}"
+    ],
+    "houses_armc": [
+      "{\"ascmc\":\"Float64Array(10)\",\"cusps\":\"Float64Array(13)\"}"
+    ],
+    "houses_armc_ex2": [
+      "{\"ascmc\":\"Float64Array(10)\",\"cusps\":\"Float64Array(13)\"}"
+    ],
+    "houses_ex": [
+      "{\"ascmc\":\"Float64Array(10)\",\"cusps\":\"Float64Array(13)\"}"
+    ],
+    "houses_ex2": [
+      "{\"ascmc\":\"Float64Array(10)\",\"cusps\":\"Float64Array(13)\"}"
+    ],
+    "jdet_to_utc": [
+      "{\"day\":\"number\",\"hour\":\"number\",\"minute\":\"number\",\"month\":\"number\",\"second\":\"number\",\"year\":\"number\"}"
+    ],
+    "jdut1_to_utc": [
+      "{\"day\":\"number\",\"hour\":\"number\",\"minute\":\"number\",\"month\":\"number\",\"second\":\"number\",\"year\":\"number\"}"
+    ],
+    "julday": [
+      "\"number\""
+    ],
+    "lat_to_lmt": [
+      "\"number\""
+    ],
+    "lmt_to_lat": [
+      "\"number\""
+    ],
+    "lun_eclipse_how": [
+      "{\"attr\":\"Float64Array(20)\",\"retFlag\":\"number\"}"
+    ],
+    "lun_eclipse_when": [
+      "{\"retFlag\":\"number\",\"tret\":\"Float64Array(10)\"}"
+    ],
+    "mooncross": [
+      "\"number\""
+    ],
+    "mooncross_node": [
+      "{\"jd\":\"number\",\"lat\":\"number\",\"lon\":\"number\"}"
+    ],
+    "mooncross_node_ut": [
+      "{\"jd\":\"number\",\"lat\":\"number\",\"lon\":\"number\"}"
+    ],
+    "mooncross_ut": [
+      "\"number\""
+    ],
+    "nod_aps": [
+      "{\"aphe_lon\":\"number\",\"aphelion\":\"Array(6)<number>\",\"asc_node\":\"number\",\"ascending\":\"Array(6)<number>\",\"desc_node\":\"number\",\"descending\":\"Array(6)<number>\",\"peri_lon\":\"number\",\"perihelion\":\"Array(6)<number>\"}"
+    ],
+    "nod_aps_ut": [
+      "{\"aphe_lon\":\"number\",\"aphelion\":\"Array(6)<number>\",\"asc_node\":\"number\",\"ascending\":\"Array(6)<number>\",\"desc_node\":\"number\",\"descending\":\"Array(6)<number>\",\"peri_lon\":\"number\",\"perihelion\":\"Array(6)<number>\"}"
+    ],
+    "orbit_max_min_true_distance": [
+      "{\"maxDistance\":\"number\",\"minDistance\":\"number\",\"trueDistance\":\"number\"}"
+    ],
+    "pheno": [
+      "\"Float64Array(8)\""
+    ],
+    "pheno_ut": [
+      "\"Float64Array(8)\""
+    ],
+    "rad_midp": [
+      "\"number\""
+    ],
+    "radnorm": [
+      "\"number\""
+    ],
+    "refrac": [
+      "\"number\""
+    ],
+    "refrac_extended": [
+      "{\"apparentAltitude\":\"number\",\"converted\":\"number\",\"dip\":\"number\",\"refraction\":\"number\",\"trueAltitude\":\"number\"}"
+    ],
+    "revjul": [
+      "{\"day\":\"number\",\"hour\":\"number\",\"month\":\"number\",\"year\":\"number\"}"
+    ],
+    "rise_trans": [
+      "\"Float64Array(10)\""
+    ],
+    "set_sid_mode": [
+      "\"undefined\""
+    ],
+    "sidtime": [
+      "\"number\""
+    ],
+    "sidtime0": [
+      "\"number\""
+    ],
+    "sol_eclipse_when_glob": [
+      "{\"retFlag\":\"number\",\"tret\":\"Float64Array(10)\"}"
+    ],
+    "sol_eclipse_where": [
+      "{\"attr\":\"Float64Array(20)\",\"geopos\":\"Float64Array(10)\",\"retFlag\":\"number\"}"
+    ],
+    "solcross": [
+      "\"number\""
+    ],
+    "solcross_ut": [
+      "\"number\""
+    ],
+    "split_deg": [
+      "{\"degree\":\"number\",\"fraction\":\"number\",\"min\":\"number\",\"second\":\"number\",\"sign\":\"number\"}"
+    ],
+    "time_equ": [
+      "\"number\""
+    ],
+    "utc_time_zone": [
+      "{\"day\":\"number\",\"hour\":\"number\",\"minute\":\"number\",\"month\":\"number\",\"second\":\"number\",\"year\":\"number\"}"
+    ],
+    "utc_to_jd": [
+      "{\"julianDayET\":\"number\",\"julianDayUT\":\"number\"}"
+    ],
+    "version": [
+      "\"string\""
+    ]
+  }
+}

@@ -132,38 +132,28 @@ class BirthChartCalculator {
    * @returns {Object} House information
    */
   async calculateHouses(jd, latitude, longitude, houseSystem) {
-    // Calculate houses using the specified system
-    const houseResult = this.swe.houses(jd, latitude, longitude, houseSystem);
-    
-    // Get sidereal time for ARMC calculation
-    const sidTime = this.swe.sidtime(jd);
-    const armc = (sidTime + longitude / 15) * 15; // Convert to degrees
+    // Calculate houses using the specified system.
+    // cusps[1..12] are the house cusps; ascmc[0] = Ascendant, ascmc[1] = MC.
+    const { cusps, ascmc } = this.swe.houses(jd, latitude, longitude, houseSystem);
 
     const houses = {
       system: houseSystem,
       cusps: [],
       angles: {
-        ascendant: null,
-        midheaven: null,
-        descendant: null,
-        imumCoeli: null
+        ascendant: ascmc[0],
+        midheaven: ascmc[1],
+        descendant: (ascmc[0] + 180) % 360,
+        imumCoeli: (ascmc[1] + 180) % 360
       }
     };
 
-    // Extract house cusps (houses 1-12)
     for (let i = 1; i <= 12; i++) {
       houses.cusps[i] = {
         house: i,
-        longitude: houseResult, // This would need proper implementation
-        zodiacSign: this.getZodiacSign(houseResult)
+        longitude: cusps[i],
+        zodiacSign: this.getZodiacSign(cusps[i])
       };
     }
-
-    // Calculate angles
-    houses.angles.ascendant = houses.cusps[1].longitude;
-    houses.angles.midheaven = houses.cusps[10].longitude;
-    houses.angles.descendant = (houses.cusps[1].longitude + 180) % 360;
-    houses.angles.imumCoeli = (houses.cusps[10].longitude + 180) % 360;
 
     return houses;
   }

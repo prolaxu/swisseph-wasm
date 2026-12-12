@@ -5,7 +5,7 @@
 ## Basic Setup
 
 ```javascript
-import SwissEph from './src/swisseph.js';
+import SwissEph from 'swisseph-wasm';
 
 const swe = new SwissEph();
 await swe.initSwissEph();
@@ -246,20 +246,7 @@ async function safeCalculation() {
 - **Async initialization**: Always `await initSwissEph()`
 - **Flag combinations**: Use bitwise OR (`|`) to combine flags
 
-## Browser Requirements
+## Requirements
 
-- WebAssembly support
-- ES6 modules
-- Modern JavaScript (async/await)
-
-## File Structure
-
-```
-your-project/
-├── src/
-│   └── swisseph.js          # Main library
-├── wasm/
-│   ├── swisseph.js          # WASM module
-│   └── swisseph.wasm        # WASM binary
-└── your-app.js              # Your application
-```
+Node 18+, or any current browser (WebAssembly and ES modules). With Vite or
+Webpack 5 no extra config is needed. See the [Usage Guide](USAGE_GUIDE.md).

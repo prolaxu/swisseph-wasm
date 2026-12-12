@@ -18,3 +18,10 @@ emcc -O3 -o swisseph.js \
     -s ENVIRONMENT="web,node" \
     -s EXPORT_ES6=1 \
     -o wasm/swisseph.js
+
+# Let bundlers leave the glue's Node-only import alone. Webpack 5 fails on
+# `import("node:module")` in browser builds (UnhandledSchemeError); the import
+# only ever runs in Node, so mark it to be skipped by Webpack and Vite.
+sed -i.bak 's|import("node:module")|import(/* webpackIgnore: true */ /* @vite-ignore */ "node:module")|' wasm/swisseph.js
+rm -f wasm/swisseph.js.bak
+grep -q 'webpackIgnore: true \*/ /\* @vite-ignore \*/ "node:module"' wasm/swisseph.js || { echo "compile.sh: node:module patch did not apply" >&2; exit 1; }

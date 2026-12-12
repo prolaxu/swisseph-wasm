@@ -1,8 +1,65 @@
 # Changelog
 
 All notable changes to this project are documented here. This project adheres
-to [Semantic Versioning](https://semver.org/) (pre-1.0: breaking changes bump
-the minor version).
+to [Semantic Versioning](https://semver.org/). Since 1.0.0, breaking changes
+only happen in a new major version (pre-1.0, they bumped the minor version).
+
+## [1.0.0] - 2026-12-08
+
+First stable release. **No breaking changes from 0.1.0**: every method,
+constant and return shape is unchanged. A new compatibility test in CI
+(`tests/api-compat.test.js`) checks this against the 0.1.0 API on every change,
+and from now on 1.x releases only add features and fix bugs.
+
+### Fixed
+
+- **`initSwissEph()` no longer hangs when a file fails to load.** If
+  `swisseph.wasm` or `swisseph.data` is missing, unreachable or invalid, the
+  promise now rejects with a clear error naming the file and URL (for example
+  `SwissEph: failed to load swisseph.data from https://… (HTTP 404)`). Before,
+  a missing data file left the promise pending forever in browsers and crashed
+  Node with an unhandled rejection.
+- **Bundlers find the files automatically.** The `.wasm` and `.data` URLs are
+  now written as `new URL('…', import.meta.url)` literals, so Vite, Webpack 5
+  and Parcel detect and copy both files. Vite needs no configuration (tested
+  with Vite 8 in dev and production builds); the old config still works.
+- **Webpack 5 works with no configuration.** Before, Webpack browser builds
+  failed with `UnhandledSchemeError` on the loader's Node-only
+  `import("node:module")`; that import is now marked `webpackIgnore`
+  (also applied in `tools/compile.sh`). The README's old Webpack config
+  (`asyncWebAssembly` + a `webassembly/async` rule) broke the build and has
+  been removed from the docs.
+- **`examples/birth-chart.js`** crashed in `calculateHouses()`; fixed.
+- **Electron renderers** are detected the same way as the Emscripten loader
+  does, so the files are fetched correctly there.
+
+### Changed
+
+- **License metadata corrected to `AGPL-3.0-or-later`.** The bundled Swiss
+  Ephemeris (v2.10.03) is licensed under the AGPL or the Swiss Ephemeris
+  Professional License, so the package could never actually be used under
+  plain GPL terms. This corrects the label; the terms that applied were
+  already the AGPL's. Closed-source use still needs a license from
+  Astrodienst AG. See the README license section.
+- `engines.node` is now `>=18`, matching what CI tests. (0.1.0 already
+  required a modern Node; nothing changed in practice.)
+- `.wasm` and `.data` are now loaded by the wrapper in parallel and handed to
+  the Emscripten module, instead of being fetched by it. Same files, same
+  results.
+
+### Added
+
+- `package.json`: top-level `types` field (npm now shows the TypeScript badge),
+  `types` listed first in `exports`, a `default` condition, and a
+  `./wasm/*` export so the asset files can be imported directly
+  (e.g. `swisseph-wasm/wasm/swisseph.wasm?url`).
+- Starter apps: [`examples/vite-app`](examples/vite-app/),
+  [`examples/webpack-app`](examples/webpack-app/) and
+  [`examples/node-app`](examples/node-app/), built and run in CI.
+- `tests/api-compat.test.js`, part of `npm test`.
+- `llms.txt`: summary, setups and tested recipes for AI coding assistants.
+  It replaces `llm.txt`, renamed to the standard name
+  ([llmstxt.org](https://llmstxt.org/)) that AI tools look for.
 
 ## [0.1.0] - 2026-07-21
 

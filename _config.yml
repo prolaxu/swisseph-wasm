@@ -1,0 +1,9 @@
+# GitHub Pages (Jekyll) settings for https://prolaxu.github.io/swisseph-wasm/
+# The site root is README.md; examples/ and verification/ pages are served as-is.
+title: "swisseph-wasm: Swiss Ephemeris for JavaScript & TypeScript"
+description: >-
+  Swiss Ephemeris compiled to WebAssembly for browsers and Node.js: planet
+  positions, houses, sidereal/Vedic ayanamsas, eclipses, rise/set and fixed
+  stars. Full API, verified against the C library, TypeScript types included.
+url: "https://prolaxu.github.io"
+baseurl: "/swisseph-wasm"

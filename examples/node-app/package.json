@@ -1,0 +1,15 @@
+{
+  "name": "swisseph-wasm-node-example",
+  "private": true,
+  "type": "module",
+  "description": "Minimal Node.js app using swisseph-wasm",
+  "scripts": {
+    "start": "node index.js"
+  },
+  "dependencies": {
+    "swisseph-wasm": "file:../.."
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

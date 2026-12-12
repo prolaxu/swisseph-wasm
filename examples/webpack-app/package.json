@@ -1,0 +1,19 @@
+{
+  "name": "swisseph-wasm-webpack-example",
+  "private": true,
+  "type": "module",
+  "description": "Minimal Webpack 5 app using swisseph-wasm",
+  "scripts": {
+    "dev": "webpack serve --mode development",
+    "build": "webpack --mode production"
+  },
+  "dependencies": {
+    "swisseph-wasm": "file:../.."
+  },
+  "devDependencies": {
+    "html-webpack-plugin": "^5.6.8",
+    "webpack": "^5.113.0",
+    "webpack-cli": "^7.3.3",
+    "webpack-dev-server": "^6.2.1"
+  }
+}

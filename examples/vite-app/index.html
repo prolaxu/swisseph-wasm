@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>swisseph-wasm + Vite</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body>
+    <main>
+      <h1>swisseph-wasm + Vite</h1>
+      <p class="sub">Swiss Ephemeris compiled to WebAssembly, running in your browser.</p>
+
+      <form id="form">
+        <label>Date &amp; time (UTC)
+          <input id="date" type="datetime-local" required />
+        </label>
+        <label>Latitude
+          <input id="lat" type="number" step="any" value="27.7172" required />
+        </label>
+        <label>Longitude
+          <input id="lon" type="number" step="any" value="85.3240" required />
+        </label>
+        <button type="submit" id="submit" disabled>Loading…</button>
+      </form>
+
+      <p id="status" class="status">Loading Swiss Ephemeris…</p>
+
+      <section id="result" hidden>
+        <div class="angles">
+          <div><span>Ascendant</span><strong id="asc"></strong></div>
+          <div><span>MC</span><strong id="mc"></strong></div>
+          <div><span>Julian Day (UT)</span><strong id="jd"></strong></div>
+        </div>
+        <div class="tables">
+          <table>
+            <thead><tr><th>Planet</th><th>Tropical</th><th>Sidereal (Lahiri)</th></tr></thead>
+            <tbody id="planets"></tbody>
+          </table>
+          <table>
+            <thead><tr><th>House</th><th>Cusp (Placidus)</th></tr></thead>
+            <tbody id="houses"></tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
