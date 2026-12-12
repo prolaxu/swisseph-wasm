@@ -29,7 +29,9 @@ command -v node >/dev/null || { echo "node not found"; exit 1; }
 
 info "Compiling native C reference from vendored source..."
 # swevents.c ships its own main(); exclude it so our generator's main links.
-gcc -O2 -w -o verification/swegen \
+# -std=gnu17: the vendored C uses pre-C23 declarations (e.g. `char *getenv();`)
+# that GCC 15+ rejects under its C23 default.
+gcc -std=gnu17 -O2 -w -o verification/swegen \
   verification/generate_all_outputs.c \
   $(ls deps/swisseph/*.c | grep -v swevents.c | tr '\n' ' ') -lm
 
