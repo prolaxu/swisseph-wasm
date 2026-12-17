@@ -38,8 +38,9 @@ const deltaT = swe.deltat(jd);
 ### Planet Positions
 ```javascript
 // Basic calculation
-const pos = swe.calc_ut(jd, swe.SE_SUN, swe.SEFLG_SWIEPH);
-// Returns: [longitude, latitude, distance, speed]
+const pos = swe.calc_ut(jd, swe.SE_SUN, swe.SEFLG_SWIEPH | swe.SEFLG_SPEED);
+// Returns: [longitude, latitude, distance, longitudeSpeed, latitudeSpeed, distanceSpeed]
+// (speeds are 0 without SEFLG_SPEED)
 
 // Detailed calculation
 const detailed = swe.calc(jd, swe.SE_MOON, swe.SEFLG_SWIEPH);
@@ -194,7 +195,7 @@ const normalized = swe.degnorm(370); // Returns 10
 
 // Split degrees into D°M'S"
 const split = swe.split_deg(123.456, swe.SE_SPLIT_DEG_ROUND_SEC);
-// Returns: {degree: 123, min: 27, second: 24, sign: 4}
+// Returns: {degree: 123, min: 27, second: 22, fraction: 0, sign: 1}
 
 // Day of week (0=Monday, 6=Sunday)
 const dayOfWeek = swe.day_of_week(jd);

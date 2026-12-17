@@ -24,7 +24,7 @@ async function basicPlanetaryPosition() {
     console.log(`Julian Day: ${jd}`);
     
     // Calculate Sun position
-    const sunPosition = swe.calc_ut(jd, swe.SE_SUN, swe.SEFLG_SWIEPH);
+    const sunPosition = swe.calc_ut(jd, swe.SE_SUN, swe.SEFLG_SWIEPH | swe.SEFLG_SPEED);
     
     console.log(`Sun Position:`);
     console.log(`  Longitude: ${sunPosition[0].toFixed(6)}°`);
@@ -183,7 +183,7 @@ async function dateConversions() {
     
     // Calculate Delta T
     const deltaT = swe.deltat(jd);
-    console.log(`Delta T: ${deltaT.toFixed(2)} seconds`);
+    console.log(`Delta T: ${(deltaT * 86400).toFixed(2)} seconds`);
     
     // Day of week
     const dayOfWeek = swe.day_of_week(jd);
@@ -220,7 +220,7 @@ async function degreeUtilities() {
     console.log(`  Degrees: ${split.degree}°`);
     console.log(`  Minutes: ${split.min}'`);
     console.log(`  Seconds: ${split.second.toFixed(0)}"`);
-    console.log(`  Zodiac sign: ${split.sign} (0=Aries, 1=Taurus, etc.)`);
+    console.log(`  Sign: ${split.sign} (1 or -1)`);
     
     // Zodiacal format
     const zodiacal = swe.split_deg(degrees, swe.SE_SPLIT_DEG_ZODIACAL);

@@ -118,17 +118,19 @@ swe.close();
 
 - `calc` / `calc_ut` (and their `_ex` variants), `utc_to_jd`, `lat_to_lmt` and
   `lmt_to_lat` **throw** on error (message included).
-- Outside the bundled 1800–2399 files, `calc*` succeeds but falls back to
-  Moshier. Detect it with `calc_ut_ex(...)`: `retflag & swe.SEFLG_MOSEPH`.
+- Outside the bundled 1800–2399 files, `calc*` falls back to Moshier where it
+  supports the body and date, and throws otherwise. Detect the fallback with
+  `calc_ut_ex(...)`: `retflag & swe.SEFLG_MOSEPH`.
+- `time_equ`, `solcross*`, `mooncross*` and `date_conversion` also **throw**.
 - Most other fallible methods **return `null`** (or `{ error }` for
   `nod_aps`). After a null/`{error}`, call **`swe.getLastError()`** for the C
-  library's message (populated by `calc*`, `fixstar*`, `nod_aps*`,
-  `helio_cross*`; other methods may return `null` with an empty message).
+  library's message. `rise_trans` also returns `null` when the body does not
+  rise or set.
 
 ## Return shapes (commonly mis-remembered)
 
 - `houses(jd, lat, lon, hsys)` → `{ cusps: Float64Array(13), ascmc: Float64Array(10) }`.
-  Cusps are `cusps[1]..cusps[12]` (index 0 unused). `ascmc[0]`=Ascendant, `[1]`=MC.
+  Cusps are `cusps[1]..cusps[12]` (index 0 unused); system `'G'` returns 37 values. `ascmc[0]`=Ascendant, `[1]`=MC.
 - `calc(jd, ipl, flags)` → `{ longitude, latitude, distance, longitudeSpeed, latitudeSpeed, distanceSpeed }`.
 - `calc_ut(...)` → `Float64Array(6)` `[lon, lat, dist, lonSpeed, latSpeed, distSpeed]`.
 - `calc_ut_ex(...)` / `calc_ex(...)` → `{ xx: Float64Array(6), retflag, warning }` (`xx` as in `calc_ut`).
@@ -158,12 +160,12 @@ console.log(h.ascmc[0]);                           // Ascendant, degrees
 swe.close();
 ```
 
-## API surface (104 methods)
+## API surface (108 methods)
 
 - **Time**: `julday`, `date_conversion`, `revjul`, `utc_to_jd`, `jdet_to_utc`,
   `jdut1_to_utc`, `utc_time_zone`, `deltat`, `deltat_ex`, `time_equ`,
   `sidtime`, `sidtime0`, `day_of_week`, `lat_to_lmt`, `lmt_to_lat`.
-- **Positions**: `calc`, `calc_ut`, `calc_pctr`, `get_planet_name`,
+- **Positions**: `calc`, `calc_ut`, `calc_ex`, `calc_ut_ex`, `calc_pctr`, `get_planet_name`,
   `nod_aps`, `nod_aps_ut`, `get_orbital_elements`,
   `orbit_max_min_true_distance`, `pheno`, `pheno_ut`.
 - **Fixed stars**: `fixstar`, `fixstar_ut`, `fixstar_mag`, `fixstar2`,
