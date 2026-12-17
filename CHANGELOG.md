@@ -4,7 +4,7 @@ All notable changes to this project are documented here. This project adheres
 to [Semantic Versioning](https://semver.org/). Since 1.0.0, breaking changes
 only happen in a new major version (pre-1.0, they bumped the minor version).
 
-## [1.1.0-rc.1] - 2026-12-18
+## [1.1.0] - 2026-12-18
 
 ### Added
 
