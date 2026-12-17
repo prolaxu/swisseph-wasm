@@ -1,6 +1,6 @@
 {
   "name": "swisseph-wasm",
-  "version": "1.0.0",
+  "version": "1.1.0-rc.1",
   "description": "Swiss Ephemeris for JavaScript & TypeScript: the full API (90+ functions) compiled to WebAssembly and verified against the C library. Planets, houses, sidereal/Vedic, eclipses, fixed stars. Browser + Node.",
   "type": "module",
   "main": "src/swisseph.js",
@@ -30,7 +30,7 @@
     "LICENSE"
   ],
   "scripts": {
-    "test": "node tests/swisseph.test.js && node tests/api-compat.test.js",
+    "test": "node tests/swisseph.test.js && node tests/api-compat.test.js && node tests/c-errors.test.js && node tests/robustness.test.js",
     "prepublishOnly": "npm test",
     "demo": "python3 -m http.server 8000",
     "docs": "echo 'Docs in ./docs (start: docs/README.md). Live playground: https://prolaxu.github.io/swisseph-wasm/examples/playground.html'",

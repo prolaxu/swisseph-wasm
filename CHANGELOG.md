@@ -4,6 +4,59 @@ All notable changes to this project are documented here. This project adheres
 to [Semantic Versioning](https://semver.org/). Since 1.0.0, breaking changes
 only happen in a new major version (pre-1.0, they bumped the minor version).
 
+## [1.1.0-rc.1] - 2026-12-18
+
+### Added
+
+- **`calc_ut_ex()` and `calc_ex()`** return `{ xx, retflag, warning }`, so you
+  can tell when the C library fell back from the Swiss Ephemeris files to
+  Moshier, for example for dates outside 1800–2399 (#9).
+- Constants `SE_HELFLAG_VISLIM_SCOTOPIC`, `SE_HELFLAG_AV` and sidereal modes
+  43–46 (`SE_SIDM_LAHIRI_1940`, `SE_SIDM_LAHIRI_VP285`,
+  `SE_SIDM_KRISHNAMURTI_VP291`, `SE_SIDM_LAHIRI_ICRC`).
+
+### Fixed
+
+- **`utc_to_jd()` throws on an invalid date or time.** Before, it ignored the C
+  error and returned the previous call's Julian Days or uninitialized memory.
+  Results for valid input are unchanged (#9).
+- **`lat_to_lmt()` and `lmt_to_lat()` throw when the C library fails.** Before,
+  they returned the input unchanged (#9).
+- **`getLastError()` after `calc()` / `calc_ut()`** now holds the C warning, if
+  any, and is cleared by a clean call instead of keeping an older error (#9).
+- **House system `'G'` (Gauquelin) no longer crashes** with
+  `memory access out of bounds`. `cusps` now holds all 36 sectors (37 values).
+- **Memory corruption:** `pheno()` / `pheno_ut()`, `get_astro_models()` and the
+  rise/set, occultation and Gauquelin functions with a star name wrote past the
+  end of their buffers.
+- **Infinite loops:** the crossing, eclipse and occultation searches never
+  returned for `NaN`, infinite or extremely large input, nor did `solcross*()`
+  with `SEFLG_HELCTR`, `helio_cross*()` with a negative body, or occultations of
+  the Moon or Earth. They now throw or return `null`.
+- **`date_conversion()`** throws for dates that do not exist, as intended, and
+  accepts `SE_GREG_CAL` / `SE_JUL_CAL` as documented (it crashed before).
+  `'G'` now means Gregorian like `'g'`; it was silently treated as Julian.
+- **`initSwissEph()`** rejects if `swisseph.data` has the wrong size, for example
+  when a server answers with an HTML page. Before, every calculation failed.
+- **`close()`** does nothing before `initSwissEph()`, so calling it in `finally`
+  no longer hides the error of a failed init.
+- **`solcross*()`, `mooncross*()` and `time_equ()`** throw on failure instead of
+  returning the start date minus 1, or 0.
+- **`houses_armc()` / `houses_armc_ex2()` with `'I'`** (Sunshine) used
+  uninitialized memory. They now take the Sun's declination as an optional last
+  argument and throw without it.
+- **`getLastError()`** is set by every method that returns `null`, and when a
+  house system is replaced by Porphyry near the poles.
+- **`get_astro_models()`** returns the models in use and no longer resets them.
+- Unused array elements are 0 instead of uninitialized memory;
+  `azalt_rev().distance` is 1.
+- **Constants corrected to the C header values:** `SE_HELFLAG_AVKIND*` (each was
+  one bit too low) and `SE_NSIDM_PREDEF` (47).
+- **Types** now cover every constant, accept typed arrays and a `null` star name,
+  and describe `date_conversion`'s last parameter correctly.
+- **Docs and examples:** wrong ARMC in the house position sample, speeds that
+  were always 0, and Delta T printed in the wrong unit.
+
 ## [1.0.0] - 2026-12-08
 
 First stable release. **No breaking changes from 0.1.0**: every method,

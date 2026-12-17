@@ -23,7 +23,7 @@ jobs:
       - name: Test suite
         run: npm test
       - name: Type-check (tsc --strict)
-        run: npx -y -p typescript tsc --noEmit --strict types/index.d.ts
+        run: npx -y -p typescript tsc --noEmit --strict --target es2020 --module esnext --moduleResolution bundler types/index.d.ts tests/types-consumer.ts
 
   # Install and run the example apps against this checkout: proves the package
   # works as a real dependency in Node and through a bundler (Vite).

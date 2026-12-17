@@ -63,7 +63,7 @@ async function calculateBirthChart(year, month, day, hour, minute, timezone) {
   const chart = {};
   
   for (const planet of planets) {
-    const result = swe.calc_ut(jd, planet.id, swe.SEFLG_SWIEPH);
+    const result = swe.calc_ut(jd, planet.id, swe.SEFLG_SWIEPH | swe.SEFLG_SPEED);
     chart[planet.name] = {
       longitude: result[0],
       latitude: result[1],
@@ -119,7 +119,17 @@ const result = swe.calc_ut(jd, swe.SE_SUN, swe.SEFLG_SWIEPH);
 - `planet` (number): Planet constant (e.g., `swe.SE_SUN`)
 - `flags` (number): Calculation flags (e.g., `swe.SEFLG_SWIEPH`)
 
-**Returns:** Float64Array with [longitude, latitude, distance, speed]
+**Returns:** Float64Array(6) with [longitude, latitude, distance, longitude speed, latitude speed, distance speed]. The speeds are 0 unless `flags` includes `swe.SEFLG_SPEED`. With `swe.SEFLG_XYZ` the values are [x, y, z, x speed, y speed, z speed] instead.
+
+#### `calc_ut_ex(jd, planet, flags)` / `calc_ex(jd, planet, flags)`
+Like `calc_ut` / `calc`, but also return the flags the C library actually used and its warning text. Use them to detect the fallback to the Moshier ephemeris, for example for dates outside the bundled 1800–2399 files.
+
+```javascript
+const { xx, retflag, warning } = swe.calc_ut_ex(jd, swe.SE_MOON, swe.SEFLG_SWIEPH);
+if (retflag & swe.SEFLG_MOSEPH) console.warn(warning);
+```
+
+**Returns:** `{ xx: Float64Array(6), retflag: number, warning: string }`
 
 #### `calc(jd, planet, flags)`
 Calculates planetary positions (alternative method with more detailed output).
@@ -164,6 +174,8 @@ const result = swe.utc_to_jd(2023, 6, 15, 12, 30, 0, swe.SE_GREG_CAL);
 // Returns: { julianDayET: number, julianDayUT: number }
 ```
 
+Throws if the date or time is invalid (for example February 30).
+
 ### Date Conversion Functions
 
 #### `revjul(jd, gregflag)`
@@ -174,7 +186,7 @@ const date = swe.revjul(jd, swe.SE_GREG_CAL);
 // Returns: { year: number, month: number, day: number, hour: number }
 ```
 
-#### `date_conversion(year, month, day, hour, gregflag)`
+#### `date_conversion(year, month, day, hour, calendar)`
 Converts calendar date to Julian Day.
 
 ```javascript
@@ -195,7 +207,8 @@ Splits decimal degrees into degrees, minutes, seconds.
 
 ```javascript
 const split = swe.split_deg(123.456789, swe.SE_SPLIT_DEG_ROUND_SEC);
-// Returns: { degree: 123, min: 27, second: 24, fraction: 0, sign: 4 }
+// Returns: { degree: 123, min: 27, second: 24, fraction: 0, sign: 1 }
+// sign is 1 or -1; with SE_SPLIT_DEG_ZODIACAL it is the zodiac sign (0 = Aries)
 ```
 
 #### `day_of_week(jd)`
@@ -545,7 +558,7 @@ async function calculateHouses(year, month, day, hour, latitude, longitude, hous
   for (const planet of planets) {
     const planetPos = swe.calc_ut(jd, planet, swe.SEFLG_SWIEPH);
     const housePos = swe.house_pos(
-      swe.sidtime(jd) * 15, // ARMC
+      houses.ascmc[2], // ARMC
       latitude,
       23.44, // obliquity
       houseSystem,
@@ -676,7 +689,7 @@ async function safeCalculation(year, month, day, hour) {
       throw new Error('Invalid Julian Day calculated');
     }
 
-    const result = swe.calc_ut(jd, swe.SE_SUN, swe.SEFLG_SWIEPH);
+    const result = swe.calc_ut(jd, swe.SE_SUN, swe.SEFLG_SWIEPH | swe.SEFLG_SPEED);
 
     if (!result || result.length < 4) {
       throw new Error('Failed to calculate planetary position');
