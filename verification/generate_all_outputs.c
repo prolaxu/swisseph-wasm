@@ -63,7 +63,7 @@ static void print_arrays(void) {
 int main() {
     double jd, result;
     int year, month, day, retval;
-    double hour, xx[6], cusps[13], ascmc[10];
+    double hour, xx[20], cusps[13], ascmc[10];
     char serr[256], star[41], buf[256];
     int32 gregflag = SE_GREG_CAL;
     

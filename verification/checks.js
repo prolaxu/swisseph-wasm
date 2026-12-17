@@ -168,10 +168,12 @@ export function runChecks(swe, C, TOL = 1e-6) {
   // Whole output arrays. `ret` is the C return code; the wrappers return null when
   // it is negative.
   const J = 2451545.0, geo = [85, 27, 1300], atm = [1013.25, 15, 50, 0.25], obs = [36, 1, 1, 1, 0, 0], SW = s.SEFLG_SWIEPH;
-  const chkArray = (name, got) => {
+  // `relTol` is for values so large that compilers and CPUs round them differently.
+  const chkArray = (name, got, relTol = 0) => {
     const { ret, v } = C.arrays[name];
-    const diff = !got || got.length < v.length ? Infinity : Math.max(...v.map((x, i) => Math.abs(x - got[i])));
-    chk(name, ret < 0 ? got : diff < TOL, ret < 0 ? null : true);
+    if (ret < 0) return chk(name, got, null);
+    const bad = v.findIndex((x, i) => !(Math.abs(x - got?.[i]) < Math.max(TOL, relTol * Math.abs(x))));
+    chk(bad < 0 ? name : `${name}[${bad}]`, bad < 0 ? true : got?.[bad], bad < 0 ? true : v[bad]);
   };
   for (const o of ['venus', 'Sirius']) {
     chkArray(`heliacal_ut.${o}`, s.heliacal_ut(J, geo, atm, obs, o, 1, SW));
@@ -181,7 +183,7 @@ export function runChecks(swe, C, TOL = 1e-6) {
   for (const [tag, ipl, star] of [['planet', s.SE_MERCURY, ''], ['star', s.SE_SUN, 'Regulus']]) {
     chkArray(`lun_occult_where.${tag}`, s.lun_occult_where(J, ipl, star, SW)?.geopos);
     const loc = s.lun_occult_when_loc(J, ipl, star, SW, geo, 0);
-    chkArray(`lun_occult_when_loc.tret.${tag}`, loc?.tret); chkArray(`lun_occult_when_loc.attr.${tag}`, loc?.attr);
+    chkArray(`lun_occult_when_loc.tret.${tag}`, loc?.tret); chkArray(`lun_occult_when_loc.attr.${tag}`, loc?.attr, 1e-9);
     chkArray(`lun_occult_when_glob.${tag}`, s.lun_occult_when_glob(J, ipl, star, SW, 0, 0)?.tret);
     chkArray(`rise_trans_true_hor.${tag}`, s.rise_trans_true_hor(J, ipl, star, SW, s.SE_CALC_RISE, geo, 1013, 15, 1.5));
   }
