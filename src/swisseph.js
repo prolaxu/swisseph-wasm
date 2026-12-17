@@ -14,7 +14,7 @@
  * - And much more...
  *
  * @author prolaxu
- * @version 1.1.0-rc.1
+ * @version 1.1.0
  * @license AGPL-3.0-or-later
  *
  * IMPORTANT LICENSING INFORMATION:
