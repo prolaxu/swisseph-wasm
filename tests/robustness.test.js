@@ -96,8 +96,9 @@ const cases = [
 ];
 for (const [method, ...args] of cases) {
   overrun = 0;
-  const { value } = attempt(() => swe[method](...args));
-  const problems = [overrun && 'buffer overrun', hasPattern(value) && 'uninitialized output', live.size && 'leak'].filter(Boolean);
+  const { value, error } = attempt(() => swe[method](...args));
+  const expectError = args.includes(-99) || (method === 'utc_to_jd' && args[1] === 2);
+  const problems = [error && !expectError && `threw ${error.message}`, overrun && 'buffer overrun', hasPattern(value) && 'uninitialized output', live.size && 'leak'].filter(Boolean);
   live.clear();
   check(!problems.length, `${method}(${JSON.stringify(args).slice(1, -1)})`, problems.join(', '));
 }
@@ -119,6 +120,13 @@ check(armc.value?.cusps.every((c, i) => Math.abs(c - sunshine.cusps[i]) < 1e-4),
 check(attempt(() => a.houses_armc(100, 27, 23.4, 'I')).error, "houses_armc 'I' without it throws");
 
 console.log('\nErrors are reported');
+for (const calendar of ['g', 'G', 'gregorian', 1]) check(a.date_conversion(2000, 1, 1, 12, calendar) === J, `date_conversion accepts ${calendar}`);
+for (const calendar of ['j', 'julian', 0]) check(a.date_conversion(2000, 1, 1, 12, calendar) === J + 13, `date_conversion accepts ${calendar}`);
+check(attempt(() => a.date_conversion(2000, 1, 1, 12, 'x')).error && a.getLastError().includes('calendar'), 'date_conversion rejects other calendars');
+a.date_conversion(2000, 1, 1, 12, 'g');
+check(a.getLastError() === '', 'date_conversion clears getLastError() on success');
+const arrayLike = (list) => ({ ...list, length: list.length });
+check(a.heliacal_ut(J, arrayLike(geo), arrayLike(atm), arrayLike(obs), 'venus', 1, SWI)?.[0] > J, 'heliacal_ut accepts plain array-like objects');
 const FAR = 1e9; // no ephemeris covers this date
 for (const [method, ...args] of [
   ['date_conversion', 2000, 2, 30, 12, 'g'], ['time_equ', FAR], ['solcross', 0, FAR, SWI], ['solcross_ut', 0, FAR, SWI], ['mooncross', 0, FAR, SWI],
@@ -126,6 +134,7 @@ for (const [method, ...args] of [
 ]) {
   // SEFLG_HELCTR made solcross loop forever, so do not run it on old builds.
   if (process.env.SWE_SRC && args[2] === (SWI | 8)) continue;
+  a.calc_ut(J, 1, SWI); // clears getLastError()
   check(attempt(() => a[method](...args)).error && a.getLastError(), `${method}(${args}) throws`);
 }
 for (const [method, ...args] of [

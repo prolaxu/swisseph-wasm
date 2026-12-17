@@ -7,7 +7,21 @@ declare module 'swisseph-wasm' {
   /**
    * Main Swiss Ephemeris class
    */
-  export default class SwissEph {
+  /** The parts of the Emscripten module this library is built with. */
+export interface SwissEphModule {
+    ccall(name: string, returnType: string | null, argTypes: string[], args: unknown[]): unknown;
+    cwrap(name: string, returnType: string | null, argTypes: string[]): (...args: unknown[]) => unknown;
+    _malloc(bytes: number): number;
+    _free(pointer: number): void;
+    stringToUTF8(text: string, pointer: number, maxBytes: number): void;
+    UTF8ToString(pointer: number): string;
+    readonly HEAPF64: Float64Array;
+    readonly HEAP32: Int32Array;
+    /** Emscripten's virtual file system. */
+    readonly FS: { writeFile(path: string, data: string | ArrayBufferView): void; [member: string]: unknown };
+}
+
+export default class SwissEph {
     // Constants - Planets
     readonly SE_SUN: 0;
     readonly SE_MOON: 1;
@@ -77,10 +91,22 @@ declare module 'swisseph-wasm' {
     readonly SE_CALC_ITRANSIT: 8;
     readonly SE_TRUE_TO_APP: 0;
     readonly SE_APP_TO_TRUE: 1;
-    readonly ephemeris: { readonly [name: string]: number | string };
+    readonly ephemeris: {
+        readonly swisseph: 2;
+        readonly moshier: 4;
+        readonly de200: string;
+        readonly de405: string;
+        readonly de406: string;
+        readonly de406e: string;
+        readonly de414: string;
+        readonly de421: string;
+        readonly de422: string;
+        readonly de430: string;
+        readonly de431: string;
+    };
 
     /** The underlying Emscripten module. Throws before initSwissEph(). */
-    readonly SweModule: any;
+    readonly SweModule: SwissEphModule;
 
     readonly SE_AUNIT_TO_KM: number;
     readonly SE_AUNIT_TO_LIGHTYEAR: number;
@@ -341,7 +367,7 @@ declare module 'swisseph-wasm' {
      * Convert calendar date to Julian Day. `calendar` is 'g' / SE_GREG_CAL or
      * 'j' / SE_JUL_CAL. Throws if the date does not exist.
      */
-    date_conversion(year: number, month: number, day: number, hour: number, calendar: 'g' | 'j' | number): number;
+    date_conversion(year: number, month: number, day: number, hour: number, calendar: 'g' | 'G' | 'j' | 'J' | 'gregorian' | 'julian' | number): number;
 
     /**
      * Normalize degrees to 0-360 range

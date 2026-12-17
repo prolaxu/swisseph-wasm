@@ -130,7 +130,8 @@ swe.close();
 ## Return shapes (commonly mis-remembered)
 
 - `houses(jd, lat, lon, hsys)` → `{ cusps: Float64Array(13), ascmc: Float64Array(10) }`.
-  Cusps are `cusps[1]..cusps[12]` (index 0 unused); system `'G'` returns 37 values. `ascmc[0]`=Ascendant, `[1]`=MC.
+  Cusps are `cusps[1]..cusps[12]` (index 0 unused); system `'G'` returns 37 values, or 13 if C falls
+  back to Porphyry near the poles (`getLastError()` then says so). `ascmc[0]`=Ascendant, `[1]`=MC.
 - `calc(jd, ipl, flags)` → `{ longitude, latitude, distance, longitudeSpeed, latitudeSpeed, distanceSpeed }`.
 - `calc_ut(...)` → `Float64Array(6)` `[lon, lat, dist, lonSpeed, latSpeed, distSpeed]`.
 - `calc_ut_ex(...)` / `calc_ex(...)` → `{ xx: Float64Array(6), retflag, warning }` (`xx` as in `calc_ut`).

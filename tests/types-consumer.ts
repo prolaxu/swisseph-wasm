@@ -21,5 +21,8 @@ export async function consumer(): Promise<void> {
   // @ts-expect-error constants are read-only
   swe.SE_SUN = 1;
   console.log(fellBack, rotated, rise?.[0], refracted, sunshine.cusps, node);
+  swe.calc_ut(jd, swe.SE_SUN, swe.ephemeris.swisseph);
+  swe.set_jpl_file(swe.ephemeris.de431);
+  swe.SweModule.FS.writeFile('/sweph/extra.se1', new Uint8Array(1));
   swe.close();
 }

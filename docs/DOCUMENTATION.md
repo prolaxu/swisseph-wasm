@@ -119,7 +119,7 @@ const result = swe.calc_ut(jd, swe.SE_SUN, swe.SEFLG_SWIEPH);
 - `planet` (number): Planet constant (e.g., `swe.SE_SUN`)
 - `flags` (number): Calculation flags (e.g., `swe.SEFLG_SWIEPH`)
 
-**Returns:** Float64Array(6) with [longitude, latitude, distance, longitude speed, latitude speed, distance speed]. The speeds are 0 unless `flags` includes `swe.SEFLG_SPEED`.
+**Returns:** Float64Array(6) with [longitude, latitude, distance, longitude speed, latitude speed, distance speed]. The speeds are 0 unless `flags` includes `swe.SEFLG_SPEED`. With `swe.SEFLG_XYZ` the values are [x, y, z, x speed, y speed, z speed] instead.
 
 #### `calc_ut_ex(jd, planet, flags)` / `calc_ex(jd, planet, flags)`
 Like `calc_ut` / `calc`, but also return the flags the C library actually used and its warning text. Use them to detect the fallback to the Moshier ephemeris, for example for dates outside the bundled 1800–2399 files.

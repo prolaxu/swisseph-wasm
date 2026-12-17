@@ -483,7 +483,8 @@ class SwissEph {
   #validInput(fnName, input) {
     // No defaults for jd and angle: an omitted argument must count as NaN.
     const { jd, angle, geopos = [], numbers = [] } = input;
-    const all = [...Array.from(geopos), ...numbers];
+    // slice() reads by index, as the copy into WASM does, so any array-like works.
+    const all = [geopos, ...numbers].flatMap((list) => Array.prototype.slice.call(list));
     if ('jd' in input) all.push(jd);
     if ('angle' in input) all.push(angle);
     let problem = '';
@@ -576,12 +577,14 @@ class SwissEph {
     return this.SweModule.ccall('swe_julday', 'number', ['number', 'number', 'number', 'number', 'number'], [year, month, day, hour, 1]);
   }
   
-  // calendar is 'g' (Gregorian) or 'j' (Julian); SE_GREG_CAL / SE_JUL_CAL also
-  // work. Throws if the date does not exist.
+  // calendar is 'g' / 'gregorian' / SE_GREG_CAL or 'j' / 'julian' / SE_JUL_CAL, in
+  // any case. Throws if the date does not exist.
   date_conversion(year, month, day, hour, calendar) {
-    const isGregorian = ['g', 'G', this.SE_GREG_CAL].includes(calendar);
-    if (!isGregorian && !['j', 'J', this.SE_JUL_CAL].includes(calendar)) {
-      throw new Error("Error in swe_date_conversion: calendar must be 'g' or 'j'");
+    const key = typeof calendar === 'string' ? calendar.toLowerCase() : calendar;
+    const isGregorian = ['g', 'gregorian', this.SE_GREG_CAL].includes(key);
+    if (!isGregorian && !['j', 'julian', this.SE_JUL_CAL].includes(key)) {
+      this.#lastError = "calendar must be 'g' or 'j'";
+      throw new Error(`Error in swe_date_conversion: ${this.#lastError}`);
     }
     const { ret, outs } = this.#callC('swe_date_conversion', [
       year, month, day, hour, (isGregorian ? 'g' : 'j').charCodeAt(0), { out: 1 },
@@ -590,6 +593,7 @@ class SwissEph {
       this.#lastError = `invalid date: year = ${year}, month = ${month}, day = ${day}`;
       throw new Error(`Error in swe_date_conversion: ${this.#lastError}`);
     }
+    this.#lastError = '';
     return outs[0][0];
   }
 
@@ -780,7 +784,7 @@ class SwissEph {
 
   // Throws if the date or time is invalid.
   utc_to_jd(year, month, day, hour, minute, second, gregflag) {
-    this.#requireValid('swe_utc_to_jd', { numbers: [year, month, day, hour, minute, second] });
+    this.#requireValid('swe_utc_to_jd', { numbers: [[year, month, day, hour, minute, second]] });
     const { outs } = this.#callChecked('swe_utc_to_jd', [
       year, month, day, hour, minute, second, gregflag, { out: 2 },
     ]);
@@ -1077,7 +1081,7 @@ class SwissEph {
   }
 
   heliacal_ut(julianDayStart, geoPos, atmosData, observerData, objectName, eventType, flags) {
-    if (!this.#validInput('swe_heliacal_ut', { jd: julianDayStart, geopos: geoPos, numbers: [...atmosData, ...observerData] })) return null;
+    if (!this.#validInput('swe_heliacal_ut', { jd: julianDayStart, geopos: geoPos, numbers: [atmosData, observerData] })) return null;
     const { ret, outs } = this.#callStatus('swe_heliacal_ut', [
       julianDayStart, { in: geoPos, min: 3 }, { in: atmosData, min: 4 }, { in: observerData, min: 6 },
       { text: objectName }, eventType, flags, { out: 50 },
@@ -1086,7 +1090,7 @@ class SwissEph {
   }
 
   heliacal_pheno_ut(julianDay, geoPos, atmosData, observerData, objectName, eventType, heliacalFlag) {
-    if (!this.#validInput('swe_heliacal_pheno_ut', { jd: julianDay, geopos: geoPos, numbers: [...atmosData, ...observerData] })) return null;
+    if (!this.#validInput('swe_heliacal_pheno_ut', { jd: julianDay, geopos: geoPos, numbers: [atmosData, observerData] })) return null;
     const { ret, outs } = this.#callStatus('swe_heliacal_pheno_ut', [
       julianDay, { in: geoPos, min: 3 }, { in: atmosData, min: 4 }, { in: observerData, min: 6 },
       { text: objectName }, eventType, heliacalFlag, { out: 50 },
@@ -1095,7 +1099,7 @@ class SwissEph {
   }
 
   vis_limit_mag(julianDay, geoPos, atmosData, observerData, objectName, heliacalFlag) {
-    if (!this.#validInput('swe_vis_limit_mag', { jd: julianDay, geopos: geoPos, numbers: [...atmosData, ...observerData] })) return null;
+    if (!this.#validInput('swe_vis_limit_mag', { jd: julianDay, geopos: geoPos, numbers: [atmosData, observerData] })) return null;
     const { ret, outs } = this.#callStatus('swe_vis_limit_mag', [
       julianDay, { in: geoPos, min: 3 }, { in: atmosData, min: 4 }, { in: observerData, min: 6 },
       { text: objectName }, heliacalFlag, { out: 10 },
@@ -1465,24 +1469,27 @@ class SwissEph {
     const startPtr = this.SweModule._malloc(8);
     const endPtr = this.SweModule._malloc(8);
     const denumPtr = this.SweModule._malloc(4);
-    const path = this.SweModule.ccall(
-      'swe_get_current_file_data',
-      'string',
-      ['number', 'pointer', 'pointer', 'pointer'],
-      [fileIndex, startPtr, endPtr, denumPtr]
-    );
-    const { HEAPF64, HEAP32 } = this.SweModule;
-    // C writes nothing when no file is open in this slot.
-    const result = {
-      path,
-      start: path ? HEAPF64[startPtr >> 3] : 0,
-      end: path ? HEAPF64[endPtr >> 3] : 0,
-      denum: path ? HEAP32[denumPtr >> 2] : 0,
-    };
-    this.SweModule._free(startPtr);
-    this.SweModule._free(endPtr);
-    this.SweModule._free(denumPtr);
-    return result;
+    try {
+      const path = this.SweModule.ccall(
+        'swe_get_current_file_data',
+        'string',
+        ['number', 'pointer', 'pointer', 'pointer'],
+        [fileIndex, startPtr, endPtr, denumPtr]
+      );
+      const { HEAPF64, HEAP32 } = this.SweModule;
+      // C writes nothing when no file is open in this slot.
+      const result = {
+        path,
+        start: path ? HEAPF64[startPtr >> 3] : 0,
+        end: path ? HEAPF64[endPtr >> 3] : 0,
+        denum: path ? HEAP32[denumPtr >> 2] : 0,
+      };
+      return result;
+    } finally {
+      this.SweModule._free(startPtr);
+      this.SweModule._free(endPtr);
+      this.SweModule._free(denumPtr);
+    }
   }
 
   // Set a user-defined Delta T (in days). Pass SE_TIDAL_DEFAULT-style values.
@@ -1500,19 +1507,22 @@ class SwissEph {
   get_astro_models(flags) {
     const samodPtr = this.SweModule._malloc(256);
     const sdetPtr = this.SweModule._malloc(8192); // the report is longer than 256 bytes
-    // Any text that is neither empty, a version nor a model list leaves the
-    // current models untouched; an empty string would reset them.
-    this.SweModule.stringToUTF8('-', samodPtr, 256);
-    this.SweModule.ccall(
-      'swe_get_astro_models',
-      'void',
-      ['pointer', 'pointer', 'number'],
-      [samodPtr, sdetPtr, flags]
-    );
-    const details = this.SweModule.UTF8ToString(sdetPtr);
-    this.SweModule._free(samodPtr);
-    this.SweModule._free(sdetPtr);
-    return { models: /-amod([\d,]+)/.exec(details)?.[1] ?? '', details };
+    try {
+      // Any text that is neither empty, a version nor a model list leaves the
+      // current models untouched; an empty string would reset them.
+      this.SweModule.stringToUTF8('-', samodPtr, 256);
+      this.SweModule.ccall(
+        'swe_get_astro_models',
+        'void',
+        ['pointer', 'pointer', 'number'],
+        [samodPtr, sdetPtr, flags]
+      );
+      const details = this.SweModule.UTF8ToString(sdetPtr);
+      return { models: /-amod([\d,]+)/.exec(details)?.[1] ?? '', details };
+    } finally {
+      this.SweModule._free(samodPtr);
+      this.SweModule._free(sdetPtr);
+    }
   }
 
   // Select astronomical models (precession, nutation, ...).
