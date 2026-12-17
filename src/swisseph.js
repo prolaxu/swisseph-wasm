@@ -237,8 +237,12 @@ class SwissEph {
   SE_SIDM_GALCENT_COCHRANE = 40;
   SE_SIDM_GALEQU_FIORENZA = 41;
   SE_SIDM_VALENS_MOON = 42;
+  SE_SIDM_LAHIRI_1940 = 43;
+  SE_SIDM_LAHIRI_VP285 = 44;
+  SE_SIDM_KRISHNAMURTI_VP291 = 45;
+  SE_SIDM_LAHIRI_ICRC = 46;
   SE_SIDM_USER = 255;
-  SE_NSIDM_PREDEF = 43;
+  SE_NSIDM_PREDEF = 47;
 
   // Used for "swe_nod_aps" function
   SE_NODBIT_MEAN = 1;
@@ -317,11 +321,13 @@ class SwissEph {
   SE_HELFLAG_VISLIM_DARK = 4096; // = 1 << 12
   SE_HELFLAG_VISLIM_NOMOON = 8192; // = 1 << 13
   SE_HELFLAG_VISLIM_PHOTOPIC = 16384; // = 1 << 14
-  SE_HELFLAG_AVKIND_VR = 32768; // = 1 << 15
-  SE_HELFLAG_AVKIND_PTO = 65536; // = 1 << 16
-  SE_HELFLAG_AVKIND_MIN7 = 131072; // = 1 << 17
-  SE_HELFLAG_AVKIND_MIN9 = 262144; // = 1 << 18
-  SE_HELFLAG_AVKIND = 491520; // = SE_HELFLAG_AVKIND_VR | SE_HELFLAG_AVKIND_PTO | SE_HELFLAG_AVKIND_MIN7 | SE_HELFLAG_AVKIND_MIN9
+  SE_HELFLAG_VISLIM_SCOTOPIC = 32768; // = 1 << 15
+  SE_HELFLAG_AV = 65536; // = 1 << 16
+  SE_HELFLAG_AVKIND_VR = 65536; // = 1 << 16
+  SE_HELFLAG_AVKIND_PTO = 131072; // = 1 << 17
+  SE_HELFLAG_AVKIND_MIN7 = 262144; // = 1 << 18
+  SE_HELFLAG_AVKIND_MIN9 = 524288; // = 1 << 19
+  SE_HELFLAG_AVKIND = 983040; // = SE_HELFLAG_AVKIND_VR | SE_HELFLAG_AVKIND_PTO | SE_HELFLAG_AVKIND_MIN7 | SE_HELFLAG_AVKIND_MIN9
   // #endregion Constants
   
   
@@ -404,54 +410,100 @@ class SwissEph {
     return this.#lastError;
   }
 
-  // Read the C serr buffer into #lastError and return it. Called by methods on
-  // their failure path before freeing the buffer.
-  #captureError(serrPtr) {
-    this.#lastError = serrPtr ? this.SweModule.UTF8ToString(serrPtr) : '';
-    return this.#lastError;
+  // Call a C function and manage every buffer it needs. Each argument is one of:
+  //   number                      passed as is
+  //   { out: n, init? }           output array of n doubles, zeroed, optionally preset
+  //   { in: values, min }         input array of doubles, padded with 0 up to min
+  //   { text: string }            in/out char buffer. The C library writes the full
+  //                               star name back, so it is always 256 bytes
+  //   { serr: true }              error text buffer (256 bytes)
+  // Buffers are freed on every path, and results are copied out of the heap after
+  // the call because the heap may have moved if memory grew.
+  #callC(fnName, args) {
+    const m = this.SweModule;
+    const pointers = [];
+    const alloc = (bytes) => {
+      const size = (bytes + 7) & ~7;
+      const ptr = m._malloc(size);
+      if (!ptr) throw new Error(`${fnName}: out of memory`);
+      pointers.push(ptr);
+      m.HEAPF64.fill(0, ptr >> 3, (ptr + size) >> 3);
+      return ptr;
+    };
+    try {
+      const outs = [];
+      let serrPtr = 0;
+      const values = args.map((arg) => {
+        if (arg === null || typeof arg !== 'object') return arg;
+        if ('out' in arg) {
+          const ptr = alloc(arg.out * 8);
+          if (arg.init) m.HEAPF64.set(arg.init, ptr >> 3);
+          outs.push([ptr >> 3, arg.out]);
+          return ptr;
+        }
+        if ('in' in arg) {
+          const ptr = alloc(Math.max(arg.in.length, arg.min) * 8);
+          m.HEAPF64.set(arg.in, ptr >> 3);
+          return ptr;
+        }
+        if ('text' in arg) {
+          const ptr = alloc(256);
+          m.stringToUTF8(arg.text || '', ptr, 256);
+          return ptr;
+        }
+        serrPtr = alloc(256);
+        return serrPtr;
+      });
+      const ret = m.ccall(fnName, 'number', values.map(() => 'number'), values);
+      const serr = serrPtr ? m.UTF8ToString(serrPtr) : '';
+      return { ret, serr, outs: outs.map(([start, n]) => m.HEAPF64.slice(start, start + n)) };
+    } finally {
+      for (const ptr of pointers) m._free(ptr);
+    }
   }
 
-  // Call a C function whose last two arguments are (double *out, char *serr).
-  // Throws if it returns an error code (< 0). On success the serr text, which
-  // may hold a warning, is returned and stored for getLastError().
-  #callChecked(fnName, argTypes, args, outCount) {
-    const outPtr = this.SweModule._malloc(outCount * Float64Array.BYTES_PER_ELEMENT);
-    const serrPtr = this.SweModule._malloc(256);
-    try {
-      this.SweModule.HEAP32[serrPtr >> 2] = 0; // C leaves serr untouched when it has nothing to report
-      const ret = this.SweModule.ccall(
-        fnName,
-        'number',
-        [...argTypes, 'pointer', 'pointer'],
-        [...args, outPtr, serrPtr]
-      );
-      const warning = this.#captureError(serrPtr);
-      if (ret < 0) throw new Error(`Error in ${fnName}: ${warning}`);
-      const start = outPtr >> 3;
-      return { ret, out: this.SweModule.HEAPF64.slice(start, start + outCount), warning };
-    } finally {
-      this.SweModule._free(outPtr);
-      this.SweModule._free(serrPtr);
-    }
+  // #callC for functions that return a status code (< 0 = error) and take serr
+  // as their last argument. The error or warning text goes to getLastError().
+  #callStatus(fnName, args) {
+    const result = this.#callC(fnName, [...args, { serr: true }]);
+    this.#lastError = result.ret < 0 ? result.serr || `${fnName} failed` : result.serr;
+    return result;
+  }
+
+  // As #callStatus, but throws on error.
+  #callChecked(fnName, args) {
+    const result = this.#callStatus(fnName, args);
+    if (result.ret < 0) throw new Error(`Error in ${fnName}: ${this.#lastError}`);
+    return result;
+  }
+
+  // The C search functions loop until they converge, so NaN, Infinity or absurdly
+  // large input makes them run forever. Returns false and sets getLastError() for
+  // such input. The date limit is far outside the range of any ephemeris.
+  #validInput(fnName, input) {
+    // No defaults for jd and angle: an omitted argument must count as NaN.
+    const { jd, angle, geopos = [], numbers = [] } = input;
+    const all = [...Array.from(geopos), ...numbers];
+    if ('jd' in input) all.push(jd);
+    if ('angle' in input) all.push(angle);
+    let problem = '';
+    if (!all.every((v) => Number.isFinite(Number(v)))) problem = 'arguments must be finite numbers';
+    else if (Math.abs(jd) > 1e7) problem = `Julian Day ${jd} is out of range`;
+    else if (Math.abs(angle) > 1e6) problem = `longitude ${angle} is out of range`;
+    else if (Math.abs(geopos[0] ?? 0) > 1e6) problem = `geographic longitude ${geopos[0]} is out of range`;
+    else if (Math.abs(geopos[1] ?? 0) > 90) problem = `geographic latitude ${geopos[1]} is out of range`;
+    if (problem) this.#lastError = `${fnName}: ${problem}`;
+    return !problem;
+  }
+
+  #requireValid(fnName, input) {
+    if (!this.#validInput(fnName, input)) throw new Error(`Error in ${this.#lastError}`);
   }
 
   // Shared implementation for swe_calc / swe_calc_ut.
   #calcPos(fnName, julianDay, body, flags) {
-    const { ret, out, warning } = this.#callChecked(
-      fnName, ['number', 'number', 'number'], [julianDay, body, flags], 6
-    );
-    return { xx: out, retflag: ret, warning };
-  }
-
-  // Allocate a heap buffer and copy a JS array of doubles into it. Returns the
-  // pointer; caller is responsible for _free().
-  #allocDoubles(values) {
-    const ptr = this.SweModule._malloc(values.length * 8);
-    const base = ptr >> 3;
-    for (let i = 0; i < values.length; i++) {
-      this.SweModule.HEAPF64[base + i] = values[i];
-    }
-    return ptr;
+    const { ret, outs, serr } = this.#callChecked(fnName, [julianDay, body, flags, { out: 6 }]);
+    return { xx: outs[0], retflag: ret, warning: serr };
   }
 
   // Initializes the Swiss Ephemeris WebAssembly module.
@@ -493,7 +545,13 @@ class SwissEph {
         );
         return {};
       },
-      getPreloadedPackage: () => data,
+      getPreloadedPackage: (name, expectedSize) => {
+        // Catches truncated files and servers that answer with an HTML page.
+        if (data.byteLength !== expectedSize) {
+          failInit(new Error(`SwissEph: ${dataUrl.href} is not a valid swisseph.data (${data.byteLength} bytes, expected ${expectedSize})`));
+        }
+        return data;
+      },
     };
 
     this.#module = await Promise.race([WasmSwissEph(moduleConfig), failed]);
@@ -504,45 +562,35 @@ class SwissEph {
     return this.SweModule.ccall('swe_set_ephe_path', 'string', ['string'], [path]);
   }
 
+  // For Sunshine houses ('I') C uses the Sun's declination from the last
+  // houses(..., 'I') call, so call that first.
   house_pos(armc, geoLat, eps, hsys, lon, lat) {
-    const xpinPtr = this.SweModule._malloc(2 * 8);
-    const HEAPF64 = this.SweModule.HEAPF64;
-    HEAPF64[xpinPtr >> 3] = lon;
-    HEAPF64[(xpinPtr >> 3) + 1] = lat;
-    
-    const serr = this.SweModule._malloc(256);
-    const result = this.SweModule.ccall(
-      'swe_house_pos',
-      'number',
-      ['number', 'number', 'number', 'number', 'pointer', 'pointer'],
-      [armc, geoLat, eps, hsys.charCodeAt(0), xpinPtr, serr]
-    );
-    
-    this.SweModule._free(xpinPtr);
-    this.SweModule._free(serr);
-    return result;
+    const { ret, serr } = this.#callC('swe_house_pos', [
+      armc, geoLat, eps, hsys.charCodeAt(0), { in: [lon, lat], min: 2 }, { serr: true },
+    ]);
+    this.#lastError = serr;
+    return ret;
   }
 
   julday(year, month, day, hour) {
     return this.SweModule.ccall('swe_julday', 'number', ['number', 'number', 'number', 'number', 'number'], [year, month, day, hour, 1]);
   }
   
+  // calendar is 'g' (Gregorian) or 'j' (Julian); SE_GREG_CAL / SE_JUL_CAL also
+  // work. Throws if the date does not exist.
   date_conversion(year, month, day, hour, calendar) {
-    const tjdPtr = this.SweModule._malloc(8);
-    // calendar is a char, pass char code
-    const result = this.SweModule.ccall(
-      'swe_date_conversion',
-      'number',
-      ['number', 'number', 'number', 'number', 'number', 'pointer'],
-      [year, month, day, hour, calendar.charCodeAt(0), tjdPtr]
-    );
-    const tjd = this.SweModule.HEAPF64[tjdPtr >> 3];
-    this.SweModule._free(tjdPtr);
-    
-    if (result === this.ERR) {
-      throw new Error("Invalid date");
+    const isGregorian = ['g', 'G', this.SE_GREG_CAL].includes(calendar);
+    if (!isGregorian && !['j', 'J', this.SE_JUL_CAL].includes(calendar)) {
+      throw new Error("Error in swe_date_conversion: calendar must be 'g' or 'j'");
     }
-    return tjd;
+    const { ret, outs } = this.#callC('swe_date_conversion', [
+      year, month, day, hour, (isGregorian ? 'g' : 'j').charCodeAt(0), { out: 1 },
+    ]);
+    if (ret < 0) {
+      this.#lastError = `invalid date: year = ${year}, month = ${month}, day = ${day}`;
+      throw new Error(`Error in swe_date_conversion: ${this.#lastError}`);
+    }
+    return outs[0][0];
   }
 
   revjul(julianDay, gregflag) {
@@ -577,8 +625,8 @@ class SwissEph {
 
   // Like calc_ut(), but also returns the flags the C library actually used and
   // its warning text: { xx, retflag, warning }. When no .se1 file covers the
-  // date, C falls back to Moshier: retflag then has SEFLG_MOSEPH set instead of
-  // SEFLG_SWIEPH.
+  // date, C falls back to Moshier if it supports the body and date (retflag then
+  // has SEFLG_MOSEPH set instead of SEFLG_SWIEPH); otherwise this throws.
   calc_ut_ex(julianDay, body, flags) {
     return this.#calcPos('swe_calc_ut', julianDay, body, flags);
   }
@@ -587,14 +635,9 @@ class SwissEph {
     return this.SweModule.ccall('swe_deltat', 'number', ['number'], [julianDay]);
   }
 
+  // Throws if the C library cannot compute it.
   time_equ(julianDay) {
-    const tePtr = this.SweModule._malloc(8);
-    const serr = this.SweModule._malloc(256);
-    this.SweModule.ccall('swe_time_equ', 'number', ['number', 'pointer', 'pointer'], [julianDay, tePtr, serr]);
-    const result = this.SweModule.HEAPF64[tePtr >> 3];
-    this.SweModule._free(tePtr);
-    this.SweModule._free(serr);
-    return result;
+    return this.#callChecked('swe_time_equ', [julianDay, { out: 1 }]).outs[0][0];
   }
 
   sidtime0(julianDay, eps, nut) {
@@ -606,35 +649,13 @@ class SwissEph {
   }
 
   cotrans(xpo, eps) {
-    const xpoPtr = this.SweModule._malloc(3 * 8); // 3 doubles
-    const xpnPtr = this.SweModule._malloc(3 * 8); // 3 doubles
-    
-    this.SweModule.HEAPF64.set(xpo, xpoPtr >> 3);
-    
-    this.SweModule.ccall('swe_cotrans', 'void', ['number', 'number', 'number'], [xpoPtr, xpnPtr, eps]);
-    
-    const result = new Float64Array(this.SweModule.HEAPF64.buffer, xpnPtr, 3).slice();
-    
-    this.SweModule._free(xpoPtr);
-    this.SweModule._free(xpnPtr);
-    
-    return Array.from(result);
+    const { outs } = this.#callC('swe_cotrans', [{ in: xpo, min: 3 }, { out: 3 }, eps]);
+    return Array.from(outs[0]);
   }
 
   cotrans_sp(xpo, eps) {
-    const xpoPtr = this.SweModule._malloc(6 * 8); // 6 doubles
-    const xpnPtr = this.SweModule._malloc(6 * 8); // 6 doubles
-    
-    this.SweModule.HEAPF64.set(xpo, xpoPtr >> 3);
-    
-    this.SweModule.ccall('swe_cotrans_sp', 'void', ['number', 'number', 'number'], [xpoPtr, xpnPtr, eps]);
-    
-    const result = new Float64Array(this.SweModule.HEAPF64.buffer, xpnPtr, 6).slice();
-    
-    this.SweModule._free(xpoPtr);
-    this.SweModule._free(xpnPtr);
-    
-    return Array.from(result);
+    const { outs } = this.#callC('swe_cotrans_sp', [{ in: xpo, min: 6 }, { out: 6 }, eps]);
+    return Array.from(outs[0]);
   }
 
   get_tid_acc() {
@@ -759,16 +780,11 @@ class SwissEph {
 
   // Throws if the date or time is invalid.
   utc_to_jd(year, month, day, hour, minute, second, gregflag) {
-    const { out } = this.#callChecked(
-      'swe_utc_to_jd',
-      ['number', 'number', 'number', 'number', 'number', 'number', 'number'],
-      [year, month, day, hour, minute, second, gregflag],
-      2
-    );
-    return {
-      julianDayET: out[0],
-      julianDayUT: out[1],
-    };
+    this.#requireValid('swe_utc_to_jd', { numbers: [year, month, day, hour, minute, second] });
+    const { outs } = this.#callChecked('swe_utc_to_jd', [
+      year, month, day, hour, minute, second, gregflag, { out: 2 },
+    ]);
+    return { julianDayET: outs[0][0], julianDayUT: outs[0][1] };
   }
 
   jdet_to_utc(julianDay, gregflag) {
@@ -911,42 +927,14 @@ class SwissEph {
   // swe_fixstar2_ut. The star buffer is IN/OUT (the C library writes the full
   // catalog name back) so it must be SE_MAX_STNAME (256) bytes.
   #fixstarPos(fnName, star, julianDay, flags) {
-    const resultPtr = this.SweModule._malloc(6 * 8);
-    const starBuffer = this.SweModule._malloc(256);
-    this.SweModule.stringToUTF8(star, starBuffer, 256);
-    const serrPtr = this.SweModule._malloc(256);
-    const retFlag = this.SweModule.ccall(
-      fnName,
-      'number',
-      ['pointer', 'number', 'number', 'pointer', 'pointer'],
-      [starBuffer, julianDay, flags, resultPtr, serrPtr]
-    );
-    const results = new Float64Array(this.SweModule.HEAPF64.buffer, resultPtr, 6).slice();
-    if (retFlag < 0) this.#captureError(serrPtr); else this.#lastError = '';
-    this.SweModule._free(starBuffer);
-    this.SweModule._free(resultPtr);
-    this.SweModule._free(serrPtr);
-    return retFlag < 0 ? null : results;
+    const { ret, outs } = this.#callStatus(fnName, [{ text: star }, julianDay, flags, { out: 6 }]);
+    return ret < 0 ? null : outs[0];
   }
 
   // Shared implementation for swe_fixstar_mag / swe_fixstar2_mag.
   #fixstarMag(fnName, star) {
-    const magBuffer = this.SweModule._malloc(8);
-    const starBuffer = this.SweModule._malloc(256);
-    this.SweModule.stringToUTF8(star, starBuffer, 256);
-    const serrPtr = this.SweModule._malloc(256);
-    const retFlag = this.SweModule.ccall(
-      fnName,
-      'number',
-      ['pointer', 'pointer', 'pointer'],
-      [starBuffer, magBuffer, serrPtr]
-    );
-    const magnitude = this.SweModule.HEAPF64[magBuffer / 8];
-    if (retFlag < 0) this.#captureError(serrPtr); else this.#lastError = '';
-    this.SweModule._free(starBuffer);
-    this.SweModule._free(magBuffer);
-    this.SweModule._free(serrPtr);
-    return retFlag < 0 ? null : magnitude;
+    const { ret, outs } = this.#callStatus(fnName, [{ text: star }, { out: 1 }]);
+    return ret < 0 ? null : outs[0][0];
   }
 
   fixstar(star, julianDay, flags) {
@@ -973,21 +961,14 @@ class SwissEph {
     return this.#fixstarMag('swe_fixstar2_mag', star);
   }
 
+  // Safe to call before initSwissEph() or after it failed, e.g. in `finally`.
   close() {
+    if (!this.#module) return;
     this.SweModule.ccall('swe_close', 'void', [], []);
   }
 
   set_jpl_file(filename) {
-    const fileBuffer = this.SweModule._malloc(filename.length + 1);
-    this.SweModule.stringToUTF8(filename, fileBuffer, filename.length + 1);
-    const result = this.SweModule.ccall(
-      'swe_set_jpl_file',
-      'string',
-      ['pointer'],
-      [fileBuffer]
-    );
-    this.SweModule._free(fileBuffer);
-    return result;
+    return this.SweModule.ccall('swe_set_jpl_file', 'string', ['string'], [filename]);
   }
 
   get_planet_name(planetId) {
@@ -1035,33 +1016,13 @@ class SwissEph {
   }
 
   get_ayanamsa_ex(julianDay, ephemerisFlag) {
-    const resultPtr = this.SweModule._malloc(8);
-    const errorPtr = this.SweModule._malloc(256);
-    const retFlag = this.SweModule.ccall(
-      'swe_get_ayanamsa_ex',
-      'number',
-      ['number', 'number', 'pointer', 'pointer'],
-      [julianDay, ephemerisFlag, resultPtr, errorPtr]
-    );
-    const result = this.SweModule.HEAPF64[resultPtr / 8];
-    this.SweModule._free(resultPtr);
-    this.SweModule._free(errorPtr);
-    return retFlag < 0 ? null : result;
+    const { ret, outs } = this.#callStatus('swe_get_ayanamsa_ex', [julianDay, ephemerisFlag, { out: 1 }]);
+    return ret < 0 ? null : outs[0][0];
   }
 
   get_ayanamsa_ex_ut(julianDay, ephemerisFlag) {
-    const resultPtr = this.SweModule._malloc(8);
-    const errorPtr = this.SweModule._malloc(256);
-    const retFlag = this.SweModule.ccall(
-      'swe_get_ayanamsa_ex_ut',
-      'number',
-      ['number', 'number', 'pointer', 'pointer'],
-      [julianDay, ephemerisFlag, resultPtr, errorPtr]
-    );
-    const result = this.SweModule.HEAPF64[resultPtr / 8];
-    this.SweModule._free(resultPtr);
-    this.SweModule._free(errorPtr);
-    return retFlag < 0 ? null : result;
+    const { ret, outs } = this.#callStatus('swe_get_ayanamsa_ex_ut', [julianDay, ephemerisFlag, { out: 1 }]);
+    return ret < 0 ? null : outs[0][0];
   }
 
   get_ayanamsa_name(siderealMode) {
@@ -1077,46 +1038,16 @@ class SwissEph {
   // writes four output arrays of 6 doubles each: ascending node, descending
   // node, perihelion, aphelion (plus a serr buffer).
   #nodAps(fnName, julianDay, planet, flags, method) {
-    const xnascPtr = this.SweModule._malloc(6 * 8);
-    const xndscPtr = this.SweModule._malloc(6 * 8);
-    const xperiPtr = this.SweModule._malloc(6 * 8);
-    const xaphePtr = this.SweModule._malloc(6 * 8);
-    const serrPtr = this.SweModule._malloc(256);
-
-    const retFlag = this.SweModule.ccall(
-      fnName,
-      'number',
-      ['number', 'number', 'number', 'number', 'pointer', 'pointer', 'pointer', 'pointer', 'pointer'],
-      [julianDay, planet, flags, method, xnascPtr, xndscPtr, xperiPtr, xaphePtr, serrPtr]
-    );
-
-    const freeAll = () => {
-      this.SweModule._free(xnascPtr);
-      this.SweModule._free(xndscPtr);
-      this.SweModule._free(xperiPtr);
-      this.SweModule._free(xaphePtr);
-      this.SweModule._free(serrPtr);
-    };
-
-    if (retFlag < 0) {
-      this.#captureError(serrPtr);
-      freeAll();
-      return { error: retFlag };
-    }
-    this.#lastError = '';
-
-    const buf = this.SweModule.HEAPF64.buffer;
-    const ascending = new Float64Array(buf, xnascPtr, 6).slice();
-    const descending = new Float64Array(buf, xndscPtr, 6).slice();
-    const perihelion = new Float64Array(buf, xperiPtr, 6).slice();
-    const aphelion = new Float64Array(buf, xaphePtr, 6).slice();
-    freeAll();
-
+    const { ret, outs } = this.#callStatus(fnName, [
+      julianDay, planet, flags, method, { out: 6 }, { out: 6 }, { out: 6 }, { out: 6 },
+    ]);
+    if (ret < 0) return { error: ret };
+    const [ascending, descending, perihelion, aphelion] = outs.map((x) => Array.from(x));
     return {
-      ascending: Array.from(ascending),
-      descending: Array.from(descending),
-      perihelion: Array.from(perihelion),
-      aphelion: Array.from(aphelion),
+      ascending,
+      descending,
+      perihelion,
+      aphelion,
       asc_node: ascending[0],
       desc_node: descending[0],
       peri_lon: perihelion[0],
@@ -1133,444 +1064,186 @@ class SwissEph {
   }
 
   get_orbital_elements(julianDay, planet, flags) {
-    const dretPtr = this.SweModule._malloc(50 * 8);
-    const serrPtr = this.SweModule._malloc(256);
-    const retFlag = this.SweModule.ccall(
-      'swe_get_orbital_elements',
-      'number',
-      ['number', 'number', 'number', 'pointer', 'pointer'],
-      [julianDay, planet, flags, dretPtr, serrPtr]
-    );
-    const elements = new Float64Array(this.SweModule.HEAPF64.buffer, dretPtr, 50).slice();
-    this.SweModule._free(dretPtr);
-    this.SweModule._free(serrPtr);
-    return retFlag < 0 ? null : elements;
+    const { ret, outs } = this.#callStatus('swe_get_orbital_elements', [julianDay, planet, flags, { out: 50 }]);
+    return ret < 0 ? null : outs[0];
   }
 
   orbit_max_min_true_distance(julianDay, planet, flags) {
-    const dmaxPtr = this.SweModule._malloc(8);
-    const dminPtr = this.SweModule._malloc(8);
-    const dtruePtr = this.SweModule._malloc(8);
-    const serrPtr = this.SweModule._malloc(256);
-    const retFlag = this.SweModule.ccall(
-      'swe_orbit_max_min_true_distance',
-      'number',
-      ['number', 'number', 'number', 'pointer', 'pointer', 'pointer', 'pointer'],
-      [julianDay, planet, flags, dmaxPtr, dminPtr, dtruePtr, serrPtr]
-    );
-    const HEAPF64 = this.SweModule.HEAPF64;
-    const result = {
-      maxDistance: HEAPF64[dmaxPtr >> 3],
-      minDistance: HEAPF64[dminPtr >> 3],
-      trueDistance: HEAPF64[dtruePtr >> 3],
-    };
-    this.SweModule._free(dmaxPtr);
-    this.SweModule._free(dminPtr);
-    this.SweModule._free(dtruePtr);
-    this.SweModule._free(serrPtr);
-    return retFlag < 0 ? null : result;
+    const { ret, outs } = this.#callStatus('swe_orbit_max_min_true_distance', [
+      julianDay, planet, flags, { out: 1 }, { out: 1 }, { out: 1 },
+    ]);
+    if (ret < 0) return null;
+    return { maxDistance: outs[0][0], minDistance: outs[1][0], trueDistance: outs[2][0] };
   }
 
   heliacal_ut(julianDayStart, geoPos, atmosData, observerData, objectName, eventType, flags) {
-    const geoPtr = this.#allocDoubles(geoPos);
-    const atmPtr = this.#allocDoubles(atmosData);
-    const obsPtr = this.#allocDoubles(observerData);
-    const namePtr = this.SweModule._malloc(objectName.length + 1);
-    this.SweModule.stringToUTF8(objectName, namePtr, objectName.length + 1);
-    const dretPtr = this.SweModule._malloc(50 * 8);
-    const serrPtr = this.SweModule._malloc(256);
-    const retFlag = this.SweModule.ccall(
-      'swe_heliacal_ut',
-      'number',
-      ['number', 'pointer', 'pointer', 'pointer', 'pointer', 'number', 'number', 'pointer', 'pointer'],
-      [julianDayStart, geoPtr, atmPtr, obsPtr, namePtr, eventType, flags, dretPtr, serrPtr]
-    );
-    const dret = new Float64Array(this.SweModule.HEAPF64.buffer, dretPtr, 50).slice();
-    this.SweModule._free(geoPtr);
-    this.SweModule._free(atmPtr);
-    this.SweModule._free(obsPtr);
-    this.SweModule._free(namePtr);
-    this.SweModule._free(dretPtr);
-    this.SweModule._free(serrPtr);
-    return retFlag < 0 ? null : dret;
+    if (!this.#validInput('swe_heliacal_ut', { jd: julianDayStart, geopos: geoPos, numbers: [...atmosData, ...observerData] })) return null;
+    const { ret, outs } = this.#callStatus('swe_heliacal_ut', [
+      julianDayStart, { in: geoPos, min: 3 }, { in: atmosData, min: 4 }, { in: observerData, min: 6 },
+      { text: objectName }, eventType, flags, { out: 50 },
+    ]);
+    return ret < 0 ? null : outs[0];
   }
 
   heliacal_pheno_ut(julianDay, geoPos, atmosData, observerData, objectName, eventType, heliacalFlag) {
-    const geoPtr = this.#allocDoubles(geoPos);
-    const atmPtr = this.#allocDoubles(atmosData);
-    const obsPtr = this.#allocDoubles(observerData);
-    const namePtr = this.SweModule._malloc(objectName.length + 1);
-    this.SweModule.stringToUTF8(objectName, namePtr, objectName.length + 1);
-    const darrPtr = this.SweModule._malloc(50 * 8);
-    const serrPtr = this.SweModule._malloc(256);
-    const retFlag = this.SweModule.ccall(
-      'swe_heliacal_pheno_ut',
-      'number',
-      ['number', 'pointer', 'pointer', 'pointer', 'pointer', 'number', 'number', 'pointer', 'pointer'],
-      [julianDay, geoPtr, atmPtr, obsPtr, namePtr, eventType, heliacalFlag, darrPtr, serrPtr]
-    );
-    const darr = new Float64Array(this.SweModule.HEAPF64.buffer, darrPtr, 50).slice();
-    this.SweModule._free(geoPtr);
-    this.SweModule._free(atmPtr);
-    this.SweModule._free(obsPtr);
-    this.SweModule._free(namePtr);
-    this.SweModule._free(darrPtr);
-    this.SweModule._free(serrPtr);
-    return retFlag < 0 ? null : darr;
+    if (!this.#validInput('swe_heliacal_pheno_ut', { jd: julianDay, geopos: geoPos, numbers: [...atmosData, ...observerData] })) return null;
+    const { ret, outs } = this.#callStatus('swe_heliacal_pheno_ut', [
+      julianDay, { in: geoPos, min: 3 }, { in: atmosData, min: 4 }, { in: observerData, min: 6 },
+      { text: objectName }, eventType, heliacalFlag, { out: 50 },
+    ]);
+    return ret < 0 ? null : outs[0];
   }
 
   vis_limit_mag(julianDay, geoPos, atmosData, observerData, objectName, heliacalFlag) {
-    const geoPtr = this.#allocDoubles(geoPos);
-    const atmPtr = this.#allocDoubles(atmosData);
-    const obsPtr = this.#allocDoubles(observerData);
-    const namePtr = this.SweModule._malloc(objectName.length + 1);
-    this.SweModule.stringToUTF8(objectName, namePtr, objectName.length + 1);
-    const dretPtr = this.SweModule._malloc(10 * 8);
-    const serrPtr = this.SweModule._malloc(256);
-    const retFlag = this.SweModule.ccall(
-      'swe_vis_limit_mag',
-      'number',
-      ['number', 'pointer', 'pointer', 'pointer', 'pointer', 'number', 'pointer', 'pointer'],
-      [julianDay, geoPtr, atmPtr, obsPtr, namePtr, heliacalFlag, dretPtr, serrPtr]
-    );
-    const dret = new Float64Array(this.SweModule.HEAPF64.buffer, dretPtr, 10).slice();
-    this.SweModule._free(geoPtr);
-    this.SweModule._free(atmPtr);
-    this.SweModule._free(obsPtr);
-    this.SweModule._free(namePtr);
-    this.SweModule._free(dretPtr);
-    this.SweModule._free(serrPtr);
-    return retFlag < 0 ? null : dret;
+    if (!this.#validInput('swe_vis_limit_mag', { jd: julianDay, geopos: geoPos, numbers: [...atmosData, ...observerData] })) return null;
+    const { ret, outs } = this.#callStatus('swe_vis_limit_mag', [
+      julianDay, { in: geoPos, min: 3 }, { in: atmosData, min: 4 }, { in: observerData, min: 6 },
+      { text: objectName }, heliacalFlag, { out: 10 },
+    ]);
+    return ret < 0 ? null : outs[0];
+  }
+
+  // Shared implementation for the house functions. House system 'G' (Gauquelin)
+  // has 36 sectors, so its cusps array has 37 elements instead of 13. Where a
+  // system is undefined (e.g. Placidus within the polar circles) C returns the
+  // 12 Porphyry cusps instead; getLastError() then says so.
+  #houses(fnName, args, houseSystem, sunDeclination = 0) {
+    const ascmcInit = [0, 0, 0, 0, 0, 0, 0, 0, 0, sunDeclination];
+    const isEx2 = fnName.endsWith('_ex2');
+    const { ret, serr, outs: [cusps, ascmc] } = this.#callC(fnName, [
+      ...args, houseSystem.charCodeAt(0), { out: 37 }, { out: 10, init: ascmcInit },
+      ...(isEx2 ? [0, 0, { serr: true }] : []), // cusp and ascmc speeds are not requested
+    ]);
+    const system = houseSystem.charAt(0);
+    this.#lastError = ret < 0
+      ? serr || `${fnName}: house system ${system} is not defined here, Porphyry cusps returned`
+      : serr;
+    const hasSectors = system.toUpperCase() === 'G' && ret >= 0;
+    return { cusps: hasSectors ? cusps : cusps.slice(0, 13), ascmc };
+  }
+
+  // The Sunshine system ('I' / 'i') needs the Sun's declination, which the
+  // ARMC-based functions cannot work out because they get no date.
+  #sunshineDeclination(fnName, houseSystem, sunDeclination) {
+    if (houseSystem.charAt(0).toUpperCase() !== 'I') return 0;
+    if (!(Math.abs(sunDeclination) <= 24)) {
+      this.#lastError = `${fnName}: house system I (Sunshine) needs the Sun's declination (-24 to 24) as the last argument`;
+      throw new Error(`Error in ${this.#lastError}`);
+    }
+    return sunDeclination;
   }
 
   houses(julianDay, geoLat, geoLon, houseSystem) {
-    const cuspsPtr = this.SweModule._malloc(13 * 8); // 13 doubles
-    const ascmcPtr = this.SweModule._malloc(10 * 8); // 10 doubles
-    
-    this.SweModule.ccall(
-      'swe_houses',
-      'number',
-      ['number', 'number', 'number', 'number', 'pointer', 'pointer'],
-      [julianDay, geoLat, geoLon, houseSystem.charCodeAt(0), cuspsPtr, ascmcPtr]
-    );
-
-    const cusps = new Float64Array(this.SweModule.HEAPF64.buffer, cuspsPtr, 13).slice();
-    const ascmc = new Float64Array(this.SweModule.HEAPF64.buffer, ascmcPtr, 10).slice();
-    
-    this.SweModule._free(cuspsPtr);
-    this.SweModule._free(ascmcPtr);
-    
-    return { cusps, ascmc };
+    return this.#houses('swe_houses', [julianDay, geoLat, geoLon], houseSystem);
   }
 
   houses_ex(julianDay, iflag, geoLat, geoLon, houseSystem) {
-    const cuspsPtr = this.SweModule._malloc(13 * 8);
-    const ascmcPtr = this.SweModule._malloc(10 * 8);
-    
-    this.SweModule.ccall(
-      'swe_houses_ex',
-      'number',
-      ['number', 'number', 'number', 'number', 'number', 'pointer', 'pointer'],
-      [julianDay, iflag, geoLat, geoLon, houseSystem.charCodeAt(0), cuspsPtr, ascmcPtr]
-    );
-
-    const cusps = new Float64Array(this.SweModule.HEAPF64.buffer, cuspsPtr, 13).slice();
-    const ascmc = new Float64Array(this.SweModule.HEAPF64.buffer, ascmcPtr, 10).slice();
-    
-    this.SweModule._free(cuspsPtr);
-    this.SweModule._free(ascmcPtr);
-    
-    return { cusps, ascmc };
+    return this.#houses('swe_houses_ex', [julianDay, iflag, geoLat, geoLon], houseSystem);
   }
 
   houses_ex2(julianDay, iflag, geoLat, geoLon, houseSystem) {
-    const cuspsPtr = this.SweModule._malloc(13 * 8);
-    const ascmcPtr = this.SweModule._malloc(10 * 8);
-    
-    this.SweModule.ccall(
-      'swe_houses_ex2',
-      'number',
-      ['number', 'number', 'number', 'number', 'number', 'pointer', 'pointer'],
-      [julianDay, iflag, geoLat, geoLon, houseSystem.charCodeAt(0), cuspsPtr, ascmcPtr]
-    );
-
-    const cusps = new Float64Array(this.SweModule.HEAPF64.buffer, cuspsPtr, 13).slice();
-    const ascmc = new Float64Array(this.SweModule.HEAPF64.buffer, ascmcPtr, 10).slice();
-    
-    this.SweModule._free(cuspsPtr);
-    this.SweModule._free(ascmcPtr);
-    
-    return { cusps, ascmc };
+    return this.#houses('swe_houses_ex2', [julianDay, iflag, geoLat, geoLon], houseSystem);
   }
 
-  houses_armc(armc, geoLat, eps, houseSystem) {
-    const cuspsPtr = this.SweModule._malloc(13 * 8);
-    const ascmcPtr = this.SweModule._malloc(10 * 8);
-    
-    this.SweModule.ccall(
-      'swe_houses_armc',
-      'number',
-      ['number', 'number', 'number', 'number', 'pointer', 'pointer'],
-      [armc, geoLat, eps, houseSystem.charCodeAt(0), cuspsPtr, ascmcPtr]
-    );
-
-    const cusps = new Float64Array(this.SweModule.HEAPF64.buffer, cuspsPtr, 13).slice();
-    const ascmc = new Float64Array(this.SweModule.HEAPF64.buffer, ascmcPtr, 10).slice();
-    
-    this.SweModule._free(cuspsPtr);
-    this.SweModule._free(ascmcPtr);
-    
-    return { cusps, ascmc };
+  houses_armc(armc, geoLat, eps, houseSystem, sunDeclination) {
+    return this.#houses('swe_houses_armc', [armc, geoLat, eps], houseSystem, this.#sunshineDeclination('swe_houses_armc', houseSystem, sunDeclination));
   }
 
-  houses_armc_ex2(armc, geoLat, eps, houseSystem) {
-    const cuspsPtr = this.SweModule._malloc(13 * 8);
-    const ascmcPtr = this.SweModule._malloc(10 * 8);
-    
-    this.SweModule.ccall(
-      'swe_houses_armc_ex2',
-      'number',
-      ['number', 'number', 'number', 'number', 'pointer', 'pointer'],
-      [armc, geoLat, eps, houseSystem.charCodeAt(0), cuspsPtr, ascmcPtr]
-    );
-
-    const cusps = new Float64Array(this.SweModule.HEAPF64.buffer, cuspsPtr, 13).slice();
-    const ascmc = new Float64Array(this.SweModule.HEAPF64.buffer, ascmcPtr, 10).slice();
-    
-    this.SweModule._free(cuspsPtr);
-    this.SweModule._free(ascmcPtr);
-    
-    return { cusps, ascmc };
+  houses_armc_ex2(armc, geoLat, eps, houseSystem, sunDeclination) {
+    return this.#houses('swe_houses_armc_ex2', [armc, geoLat, eps], houseSystem, this.#sunshineDeclination('swe_houses_armc_ex2', houseSystem, sunDeclination));
   }
 
   // swe_sol_eclipse_where(tjd, ifl, double *geopos[out], double *attr[out], serr)
   // geopos = [lon, lat] of greatest eclipse; attr = 20 eclipse attributes.
   sol_eclipse_where(julianDay, flags) {
-    const geoPtr = this.SweModule._malloc(10 * 8);
-    const attrPtr = this.SweModule._malloc(20 * 8);
-    const serrPtr = this.SweModule._malloc(256);
-    const retFlag = this.SweModule.ccall(
-      'swe_sol_eclipse_where',
-      'number',
-      ['number', 'number', 'pointer', 'pointer', 'pointer'],
-      [julianDay, flags, geoPtr, attrPtr, serrPtr]
-    );
-    const buf = this.SweModule.HEAPF64.buffer;
-    const geopos = new Float64Array(buf, geoPtr, 10).slice();
-    const attr = new Float64Array(buf, attrPtr, 20).slice();
-    this.SweModule._free(geoPtr);
-    this.SweModule._free(attrPtr);
-    this.SweModule._free(serrPtr);
-    return retFlag < 0 ? null : { retFlag, geopos, attr };
+    if (!this.#validInput('swe_sol_eclipse_where', { jd: julianDay })) return null;
+    const { ret, outs } = this.#callStatus('swe_sol_eclipse_where', [julianDay, flags, { out: 10 }, { out: 20 }]);
+    return ret < 0 ? null : { retFlag: ret, geopos: outs[0], attr: outs[1] };
+  }
+
+  // The C search never ends for the Moon itself or the Earth.
+  #canBeOcculted(fnName, planet, starName) {
+    if (starName || (planet !== this.SE_MOON && planet !== this.SE_EARTH)) return true;
+    this.#lastError = `${fnName}: the Moon cannot occult body ${planet}`;
+    return false;
   }
 
   // swe_lun_occult_where(tjd, ipl, starname, ifl, double *geopos[out], double *attr[out], serr)
   lun_occult_where(julianDay, planet, starName, flags) {
-    const name = starName || '';
-    const nameBuf = this.SweModule._malloc(name.length + 1);
-    this.SweModule.stringToUTF8(name, nameBuf, name.length + 1);
-    const geoPtr = this.SweModule._malloc(10 * 8);
-    const attrPtr = this.SweModule._malloc(20 * 8);
-    const serrPtr = this.SweModule._malloc(256);
-    const retFlag = this.SweModule.ccall(
-      'swe_lun_occult_where',
-      'number',
-      ['number', 'number', 'pointer', 'number', 'pointer', 'pointer', 'pointer'],
-      [julianDay, planet, nameBuf, flags, geoPtr, attrPtr, serrPtr]
-    );
-    const buf = this.SweModule.HEAPF64.buffer;
-    const geopos = new Float64Array(buf, geoPtr, 10).slice();
-    const attr = new Float64Array(buf, attrPtr, 20).slice();
-    this.SweModule._free(nameBuf);
-    this.SweModule._free(geoPtr);
-    this.SweModule._free(attrPtr);
-    this.SweModule._free(serrPtr);
-    return retFlag < 0 ? null : { retFlag, geopos, attr };
+    if (!this.#validInput('swe_lun_occult_where', { jd: julianDay })) return null;
+    const { ret, outs } = this.#callStatus('swe_lun_occult_where', [julianDay, planet, { text: starName }, flags, { out: 10 }, { out: 20 }]);
+    return ret < 0 ? null : { retFlag: ret, geopos: outs[0], attr: outs[1] };
   }
 
   // swe_sol_eclipse_how(tjd, ifl, double *geopos[in], double *attr[out], serr)
   // geopos = [lon, lat, alt] of the observer.
   sol_eclipse_how(julianDay, flags, geopos) {
-    const geoPtr = this.#allocDoubles(geopos);
-    const attrPtr = this.SweModule._malloc(20 * 8);
-    const serrPtr = this.SweModule._malloc(256);
-    const retFlag = this.SweModule.ccall(
-      'swe_sol_eclipse_how',
-      'number',
-      ['number', 'number', 'pointer', 'pointer', 'pointer'],
-      [julianDay, flags, geoPtr, attrPtr, serrPtr]
-    );
-    const attr = new Float64Array(this.SweModule.HEAPF64.buffer, attrPtr, 20).slice();
-    this.SweModule._free(geoPtr);
-    this.SweModule._free(attrPtr);
-    this.SweModule._free(serrPtr);
-    return retFlag < 0 ? null : { retFlag, attr };
+    if (!this.#validInput('swe_sol_eclipse_how', { jd: julianDay, geopos })) return null;
+    const { ret, outs } = this.#callStatus('swe_sol_eclipse_how', [julianDay, flags, { in: geopos, min: 3 }, { out: 20 }]);
+    return ret < 0 ? null : { retFlag: ret, attr: outs[0] };
   }
 
   // swe_sol_eclipse_when_loc(tjd_start, ifl, geopos[in], tret[out], attr[out], backward, serr)
   sol_eclipse_when_loc(julianDayStart, flags, geopos, backward) {
-    const geoPtr = this.#allocDoubles(geopos);
-    const tretPtr = this.SweModule._malloc(10 * 8);
-    const attrPtr = this.SweModule._malloc(20 * 8);
-    const serrPtr = this.SweModule._malloc(256);
-    const retFlag = this.SweModule.ccall(
-      'swe_sol_eclipse_when_loc',
-      'number',
-      ['number', 'number', 'pointer', 'pointer', 'pointer', 'number', 'pointer'],
-      [julianDayStart, flags, geoPtr, tretPtr, attrPtr, backward, serrPtr]
-    );
-    const buf = this.SweModule.HEAPF64.buffer;
-    const tret = new Float64Array(buf, tretPtr, 10).slice();
-    const attr = new Float64Array(buf, attrPtr, 20).slice();
-    this.SweModule._free(geoPtr);
-    this.SweModule._free(tretPtr);
-    this.SweModule._free(attrPtr);
-    this.SweModule._free(serrPtr);
-    return retFlag < 0 ? null : { retFlag, tret, attr };
+    if (!this.#validInput('swe_sol_eclipse_when_loc', { jd: julianDayStart, geopos })) return null;
+    const { ret, outs } = this.#callStatus('swe_sol_eclipse_when_loc', [julianDayStart, flags, { in: geopos, min: 3 }, { out: 10 }, { out: 20 }, backward]);
+    return ret < 0 ? null : { retFlag: ret, tret: outs[0], attr: outs[1] };
   }
 
   // swe_lun_occult_when_loc(tjd_start, ipl, starname, ifl, geopos[in], tret[out], attr[out], backward, serr)
   lun_occult_when_loc(julianDayStart, planet, starName, flags, geopos, backward) {
-    const name = starName || '';
-    const nameBuf = this.SweModule._malloc(name.length + 1);
-    this.SweModule.stringToUTF8(name, nameBuf, name.length + 1);
-    const geoPtr = this.#allocDoubles(geopos);
-    const tretPtr = this.SweModule._malloc(10 * 8);
-    const attrPtr = this.SweModule._malloc(20 * 8);
-    const serrPtr = this.SweModule._malloc(256);
-    const retFlag = this.SweModule.ccall(
-      'swe_lun_occult_when_loc',
-      'number',
-      ['number', 'number', 'pointer', 'number', 'pointer', 'pointer', 'pointer', 'number', 'pointer'],
-      [julianDayStart, planet, nameBuf, flags, geoPtr, tretPtr, attrPtr, backward, serrPtr]
-    );
-    const buf = this.SweModule.HEAPF64.buffer;
-    const tret = new Float64Array(buf, tretPtr, 10).slice();
-    const attr = new Float64Array(buf, attrPtr, 20).slice();
-    this.SweModule._free(nameBuf);
-    this.SweModule._free(geoPtr);
-    this.SweModule._free(tretPtr);
-    this.SweModule._free(attrPtr);
-    this.SweModule._free(serrPtr);
-    return retFlag < 0 ? null : { retFlag, tret, attr };
+    if (!this.#validInput('swe_lun_occult_when_loc', { jd: julianDayStart, geopos })) return null;
+    if (!this.#canBeOcculted('swe_lun_occult_when_loc', planet, starName)) return null;
+    const { ret, outs } = this.#callStatus('swe_lun_occult_when_loc', [julianDayStart, planet, { text: starName }, flags, { in: geopos, min: 3 }, { out: 10 }, { out: 20 }, backward]);
+    return ret < 0 ? null : { retFlag: ret, tret: outs[0], attr: outs[1] };
   }
 
   // swe_sol_eclipse_when_glob(tjd_start, ifl, ifltype, tret[out], backward, serr)
   sol_eclipse_when_glob(julianDayStart, flags, eclipseType, backward) {
-    const tretPtr = this.SweModule._malloc(10 * 8);
-    const serrPtr = this.SweModule._malloc(256);
-    const retFlag = this.SweModule.ccall(
-      'swe_sol_eclipse_when_glob',
-      'number',
-      ['number', 'number', 'number', 'pointer', 'number', 'pointer'],
-      [julianDayStart, flags, eclipseType, tretPtr, backward, serrPtr]
-    );
-    const tret = new Float64Array(this.SweModule.HEAPF64.buffer, tretPtr, 10).slice();
-    this.SweModule._free(tretPtr);
-    this.SweModule._free(serrPtr);
-    return retFlag < 0 ? null : { retFlag, tret };
+    if (!this.#validInput('swe_sol_eclipse_when_glob', { jd: julianDayStart })) return null;
+    const { ret, outs } = this.#callStatus('swe_sol_eclipse_when_glob', [julianDayStart, flags, eclipseType, { out: 10 }, backward]);
+    return ret < 0 ? null : { retFlag: ret, tret: outs[0] };
   }
 
   // swe_lun_occult_when_glob(tjd_start, ipl, starname, ifl, ifltype, tret[out], backward, serr)
   lun_occult_when_glob(julianDayStart, planet, starName, flags, eclipseType, backward) {
-    const name = starName || '';
-    const nameBuf = this.SweModule._malloc(name.length + 1);
-    this.SweModule.stringToUTF8(name, nameBuf, name.length + 1);
-    const tretPtr = this.SweModule._malloc(10 * 8);
-    const serrPtr = this.SweModule._malloc(256);
-    const retFlag = this.SweModule.ccall(
-      'swe_lun_occult_when_glob',
-      'number',
-      ['number', 'number', 'pointer', 'number', 'number', 'pointer', 'number', 'pointer'],
-      [julianDayStart, planet, nameBuf, flags, eclipseType, tretPtr, backward, serrPtr]
-    );
-    const tret = new Float64Array(this.SweModule.HEAPF64.buffer, tretPtr, 10).slice();
-    this.SweModule._free(nameBuf);
-    this.SweModule._free(tretPtr);
-    this.SweModule._free(serrPtr);
-    return retFlag < 0 ? null : { retFlag, tret };
+    if (!this.#validInput('swe_lun_occult_when_glob', { jd: julianDayStart })) return null;
+    if (!this.#canBeOcculted('swe_lun_occult_when_glob', planet, starName)) return null;
+    const { ret, outs } = this.#callStatus('swe_lun_occult_when_glob', [julianDayStart, planet, { text: starName }, flags, eclipseType, { out: 10 }, backward]);
+    return ret < 0 ? null : { retFlag: ret, tret: outs[0] };
   }
 
   // swe_lun_eclipse_how(tjd_ut, ifl, double *geopos[in], double *attr[out], serr)
   lun_eclipse_how(julianDay, flags, geopos) {
-    const geoPtr = this.#allocDoubles(geopos);
-    const attrPtr = this.SweModule._malloc(20 * 8);
-    const serrPtr = this.SweModule._malloc(256);
-    const retFlag = this.SweModule.ccall(
-      'swe_lun_eclipse_how',
-      'number',
-      ['number', 'number', 'pointer', 'pointer', 'pointer'],
-      [julianDay, flags, geoPtr, attrPtr, serrPtr]
-    );
-    const attr = new Float64Array(this.SweModule.HEAPF64.buffer, attrPtr, 20).slice();
-    this.SweModule._free(geoPtr);
-    this.SweModule._free(attrPtr);
-    this.SweModule._free(serrPtr);
-    return retFlag < 0 ? null : { retFlag, attr };
+    if (!this.#validInput('swe_lun_eclipse_how', { jd: julianDay, geopos })) return null;
+    const { ret, outs } = this.#callStatus('swe_lun_eclipse_how', [julianDay, flags, { in: geopos, min: 3 }, { out: 20 }]);
+    return ret < 0 ? null : { retFlag: ret, attr: outs[0] };
   }
 
   // swe_lun_eclipse_when(tjd_start, ifl, ifltype, tret[out], backward, serr)
   lun_eclipse_when(julianDayStart, flags, eclipseType, backward) {
-    const tretPtr = this.SweModule._malloc(10 * 8);
-    const serrPtr = this.SweModule._malloc(256);
-    const retFlag = this.SweModule.ccall(
-      'swe_lun_eclipse_when',
-      'number',
-      ['number', 'number', 'number', 'pointer', 'number', 'pointer'],
-      [julianDayStart, flags, eclipseType, tretPtr, backward, serrPtr]
-    );
-    const tret = new Float64Array(this.SweModule.HEAPF64.buffer, tretPtr, 10).slice();
-    this.SweModule._free(tretPtr);
-    this.SweModule._free(serrPtr);
-    return retFlag < 0 ? null : { retFlag, tret };
+    if (!this.#validInput('swe_lun_eclipse_when', { jd: julianDayStart })) return null;
+    const { ret, outs } = this.#callStatus('swe_lun_eclipse_when', [julianDayStart, flags, eclipseType, { out: 10 }, backward]);
+    return ret < 0 ? null : { retFlag: ret, tret: outs[0] };
   }
 
   // swe_lun_eclipse_when_loc(tjd_start, ifl, geopos[in], tret[out], attr[out], backward, serr)
   lun_eclipse_when_loc(julianDayStart, flags, geopos, backward) {
-    const geoPtr = this.#allocDoubles(geopos);
-    const tretPtr = this.SweModule._malloc(10 * 8);
-    const attrPtr = this.SweModule._malloc(20 * 8);
-    const serrPtr = this.SweModule._malloc(256);
-    const retFlag = this.SweModule.ccall(
-      'swe_lun_eclipse_when_loc',
-      'number',
-      ['number', 'number', 'pointer', 'pointer', 'pointer', 'number', 'pointer'],
-      [julianDayStart, flags, geoPtr, tretPtr, attrPtr, backward, serrPtr]
-    );
-    const buf = this.SweModule.HEAPF64.buffer;
-    const tret = new Float64Array(buf, tretPtr, 10).slice();
-    const attr = new Float64Array(buf, attrPtr, 20).slice();
-    this.SweModule._free(geoPtr);
-    this.SweModule._free(tretPtr);
-    this.SweModule._free(attrPtr);
-    this.SweModule._free(serrPtr);
-    return retFlag < 0 ? null : { retFlag, tret, attr };
+    if (!this.#validInput('swe_lun_eclipse_when_loc', { jd: julianDayStart, geopos })) return null;
+    const { ret, outs } = this.#callStatus('swe_lun_eclipse_when_loc', [julianDayStart, flags, { in: geopos, min: 3 }, { out: 10 }, { out: 20 }, backward]);
+    return ret < 0 ? null : { retFlag: ret, tret: outs[0], attr: outs[1] };
   }
 
   pheno(julianDay, planet, flags) {
-    const resultPtr = this.SweModule._malloc(8 * Float64Array.BYTES_PER_ELEMENT);
-    const retFlag = this.SweModule.ccall(
-      'swe_pheno',
-      'number',
-      ['number', 'number', 'number', 'pointer'],
-      [julianDay, planet, flags, resultPtr]
-    );
-    const results = new Float64Array(this.SweModule.HEAPF64.buffer, resultPtr, 8).slice();
-    this.SweModule._free(resultPtr);
-    return retFlag < 0 ? null : results;
+    // C clears 20 doubles, although only the first 6 are used.
+    const { ret, outs } = this.#callStatus('swe_pheno', [julianDay, planet, flags, { out: 20 }]);
+    return ret < 0 ? null : outs[0].slice(0, 8);
   }
 
   pheno_ut(julianDay, planet, flags) {
-    const resultPtr = this.SweModule._malloc(8 * Float64Array.BYTES_PER_ELEMENT);
-    const retFlag = this.SweModule.ccall(
-      'swe_pheno_ut',
-      'number',
-      ['number', 'number', 'number', 'pointer'],
-      [julianDay, planet, flags, resultPtr]
-    );
-    const results = new Float64Array(this.SweModule.HEAPF64.buffer, resultPtr, 8).slice();
-    this.SweModule._free(resultPtr);
-    return retFlag < 0 ? null : results;
+    // C clears 20 doubles, although only the first 6 are used.
+    const { ret, outs } = this.#callStatus('swe_pheno_ut', [julianDay, planet, flags, { out: 20 }]);
+    return ret < 0 ? null : outs[0].slice(0, 8);
   }
 
   // swe_refrac(double inalt, double atpress, double attemp, int32 calc_flag)
@@ -1589,17 +1262,11 @@ class SwissEph {
   // returns the converted altitude; dret = [true alt, apparent alt,
   // refraction, dip of horizon].
   refrac_extended(inalt, geoalt, atpress, attemp, lapseRate, calcFlag) {
-    const dretPtr = this.SweModule._malloc(4 * Float64Array.BYTES_PER_ELEMENT);
-    const converted = this.SweModule.ccall(
-      'swe_refrac_extended',
-      'number',
-      ['number', 'number', 'number', 'number', 'number', 'number', 'pointer'],
-      [inalt, geoalt, atpress, attemp, lapseRate, calcFlag, dretPtr]
-    );
-    const dret = new Float64Array(this.SweModule.HEAPF64.buffer, dretPtr, 4).slice();
-    this.SweModule._free(dretPtr);
+    const { ret, outs: [dret] } = this.#callC('swe_refrac_extended', [
+      inalt, geoalt, atpress, attemp, lapseRate, calcFlag, { out: 4 },
+    ]);
     return {
-      converted,
+      converted: ret,
       trueAltitude: dret[0],
       apparentAltitude: dret[1],
       refraction: dret[2],
@@ -1617,133 +1284,47 @@ class SwissEph {
   }
 
   azalt(tjd_ut, calc_flag, geopos, atpress, attemp, xin) {
-    const xazPtr = this.SweModule._malloc(3 * 8);
-    const xinPtr = this.SweModule._malloc(3 * 8);
-    const geoposPtr = this.SweModule._malloc(3 * 8);
-    
-    // Copy input coordinates
-    const HEAPF64 = this.SweModule.HEAPF64;
-    HEAPF64[xinPtr >> 3] = xin[0];
-    HEAPF64[(xinPtr >> 3) + 1] = xin[1];
-    HEAPF64[(xinPtr >> 3) + 2] = xin[2];
-    
-    HEAPF64[geoposPtr >> 3] = geopos[0];
-    HEAPF64[(geoposPtr >> 3) + 1] = geopos[1];
-    HEAPF64[(geoposPtr >> 3) + 2] = geopos[2];
-    
-    this.SweModule.ccall(
-      'swe_azalt',
-      'void',
-      ['number', 'number', 'pointer', 'number', 'number', 'pointer', 'pointer'],
-      [tjd_ut, calc_flag, geoposPtr, atpress, attemp, xinPtr, xazPtr]
-    );
-    
-    const result = {
-      azimuth: HEAPF64[xazPtr >> 3],
-      trueAltitude: HEAPF64[(xazPtr >> 3) + 1],
-      apparentAltitude: HEAPF64[(xazPtr >> 3) + 2],
-    };
-    
-    this.SweModule._free(xazPtr);
-    this.SweModule._free(xinPtr);
-    this.SweModule._free(geoposPtr);
-    
-    return result;
+    const { outs: [xaz] } = this.#callC('swe_azalt', [
+      tjd_ut, calc_flag, { in: geopos, min: 3 }, atpress, attemp, { in: xin, min: 3 }, { out: 3 },
+    ]);
+    return { azimuth: xaz[0], trueAltitude: xaz[1], apparentAltitude: xaz[2] };
   }
 
+  // C only computes the direction, so distance is always 1 (unit sphere).
   azalt_rev(tjd_ut, calc_flag, geopos, xin) {
-    const xoutPtr = this.SweModule._malloc(3 * 8);
-    const xinPtr = this.SweModule._malloc(3 * 8);
-    const geoposPtr = this.SweModule._malloc(3 * 8);
-    
-    // Copy input coordinates
-    const HEAPF64 = this.SweModule.HEAPF64;
-    HEAPF64[xinPtr >> 3] = xin[0];
-    HEAPF64[(xinPtr >> 3) + 1] = xin[1];
-    HEAPF64[(xinPtr >> 3) + 2] = xin[2];
-    
-    HEAPF64[geoposPtr >> 3] = geopos[0];
-    HEAPF64[(geoposPtr >> 3) + 1] = geopos[1];
-    HEAPF64[(geoposPtr >> 3) + 2] = geopos[2];
-    
-    this.SweModule.ccall(
-      'swe_azalt_rev',
-      'void',
-      ['number', 'number', 'pointer', 'pointer', 'pointer'],
-      [tjd_ut, calc_flag, geoposPtr, xinPtr, xoutPtr]
-    );
-    
-    const result = {
-      ra: HEAPF64[xoutPtr >> 3],
-      dec: HEAPF64[(xoutPtr >> 3) + 1],
-      distance: HEAPF64[(xoutPtr >> 3) + 2],
-    };
-    
-    this.SweModule._free(xoutPtr);
-    this.SweModule._free(xinPtr);
-    this.SweModule._free(geoposPtr);
-    
-    return result;
+    const { outs: [xout] } = this.#callC('swe_azalt_rev', [
+      tjd_ut, calc_flag, { in: geopos, min: 3 }, { in: xin, min: 3 }, { out: 3 },
+    ]);
+    return { ra: xout[0], dec: xout[1], distance: 1 };
   }
 
   // swe_rise_trans(tjd_ut, ipl, starname, epheflag, rsmi, geopos[3], atpress,
   //   attemp, double *tret[out], serr). rsmi selects rise/set/transit
   // (SE_CALC_RISE, SE_CALC_SET, SE_CALC_MTRANSIT, SE_CALC_ITRANSIT).
-  // geopos = [lon, lat, alt]. Returns tret (event time in tret[0]) or null.
+  // geopos = [lon, lat, alt]. Returns tret (event time in tret[0]), or null on
+  // error or if the body does not rise or set (getLastError() tells which).
   rise_trans(julianDay, planet, starName, epheFlag, rsmi, geopos, atpress, attemp) {
-    const name = starName || '';
-    const nameBuf = this.SweModule._malloc(name.length + 1);
-    this.SweModule.stringToUTF8(name, nameBuf, name.length + 1);
-    const geoPtr = this.#allocDoubles(geopos);
-    const tretPtr = this.SweModule._malloc(10 * 8);
-    const serrPtr = this.SweModule._malloc(256);
-    const retFlag = this.SweModule.ccall(
-      'swe_rise_trans',
-      'number',
-      ['number', 'number', 'pointer', 'number', 'number', 'pointer', 'number', 'number', 'pointer', 'pointer'],
-      [julianDay, planet, nameBuf, epheFlag, rsmi, geoPtr, atpress, attemp, tretPtr, serrPtr]
-    );
-    const tret = new Float64Array(this.SweModule.HEAPF64.buffer, tretPtr, 10).slice();
-    this.SweModule._free(nameBuf);
-    this.SweModule._free(geoPtr);
-    this.SweModule._free(tretPtr);
-    this.SweModule._free(serrPtr);
-    return retFlag < 0 ? null : tret;
+    if (!this.#validInput('swe_rise_trans', { jd: julianDay, geopos })) return null;
+    const { ret, outs } = this.#callStatus('swe_rise_trans', [
+      julianDay, planet, { text: starName }, epheFlag, rsmi, { in: geopos, min: 3 }, atpress, attemp, { out: 10 },
+    ]);
+    return ret < 0 ? null : outs[0];
   }
 
   // As rise_trans, but with an explicit horizon height (horhgt, in degrees).
   rise_trans_true_hor(julianDay, planet, starName, epheFlag, rsmi, geopos, atpress, attemp, horhgt) {
-    const name = starName || '';
-    const nameBuf = this.SweModule._malloc(name.length + 1);
-    this.SweModule.stringToUTF8(name, nameBuf, name.length + 1);
-    const geoPtr = this.#allocDoubles(geopos);
-    const tretPtr = this.SweModule._malloc(10 * 8);
-    const serrPtr = this.SweModule._malloc(256);
-    const retFlag = this.SweModule.ccall(
-      'swe_rise_trans_true_hor',
-      'number',
-      ['number', 'number', 'pointer', 'number', 'number', 'pointer', 'number', 'number', 'number', 'pointer', 'pointer'],
-      [julianDay, planet, nameBuf, epheFlag, rsmi, geoPtr, atpress, attemp, horhgt, tretPtr, serrPtr]
-    );
-    const tret = new Float64Array(this.SweModule.HEAPF64.buffer, tretPtr, 10).slice();
-    this.SweModule._free(nameBuf);
-    this.SweModule._free(geoPtr);
-    this.SweModule._free(tretPtr);
-    this.SweModule._free(serrPtr);
-    return retFlag < 0 ? null : tret;
+    if (!this.#validInput('swe_rise_trans_true_hor', { jd: julianDay, geopos })) return null;
+    const { ret, outs } = this.#callStatus('swe_rise_trans_true_hor', [
+      julianDay, planet, { text: starName }, epheFlag, rsmi, { in: geopos, min: 3 }, atpress, attemp, horhgt, { out: 10 },
+    ]);
+    return ret < 0 ? null : outs[0];
   }
 
   // Delta T with an explicit ephemeris flag (recommended over deltat()).
   deltat_ex(julianDay, ephemerisFlag) {
-    const serrPtr = this.SweModule._malloc(256);
-    const result = this.SweModule.ccall(
-      'swe_deltat_ex',
-      'number',
-      ['number', 'number', 'pointer'],
-      [julianDay, ephemerisFlag, serrPtr]
-    );
-    this.SweModule._free(serrPtr);
-    return result;
+    const { ret, serr } = this.#callC('swe_deltat_ex', [julianDay, ephemerisFlag, { serr: true }]);
+    this.#lastError = serr;
+    return ret;
   }
 
   // Name of a house system given its single-letter code (e.g. 'P').
@@ -1758,26 +1339,40 @@ class SwissEph {
 
   // Shared implementation for the single-longitude crossing functions
   // (swe_solcross / swe_solcross_ut / swe_mooncross / swe_mooncross_ut).
+  // Throws if the C library cannot compute the crossing.
   #cross(fnName, x2cross, julianDay, flags) {
-    const serrPtr = this.SweModule._malloc(256);
-    const jd = this.SweModule.ccall(
-      fnName,
-      'number',
-      ['number', 'number', 'number', 'pointer'],
-      [x2cross, julianDay, flags, serrPtr]
-    );
-    this.SweModule._free(serrPtr);
+    this.#requireValid(fnName, { jd: julianDay, angle: x2cross });
+    const { ret, serr } = this.#callC(fnName, [x2cross, julianDay, flags, { serr: true }]);
+    return this.#checkCrossing(fnName, ret, julianDay, serr);
+  }
+
+  // The crossing functions signal an error by returning the start date - 1.
+  #checkCrossing(fnName, jd, julianDayStart, serr) {
+    if (!(jd >= julianDayStart - 0.5)) {
+      this.#lastError = serr || 'no crossing found';
+      throw new Error(`Error in ${fnName}: ${this.#lastError}`);
+    }
+    this.#lastError = serr;
     return jd;
+  }
+
+  // Seen from the Sun, the Sun has no longitude and the C search never ends.
+  #solcross(fnName, x2cross, julianDay, flags) {
+    if (flags & this.SEFLG_HELCTR) {
+      this.#lastError = `${fnName}: SEFLG_HELCTR is not supported`;
+      throw new Error(`Error in ${this.#lastError}`);
+    }
+    return this.#cross(fnName, x2cross, julianDay, flags);
   }
 
   // Julian day (ET) when the Sun next crosses ecliptic longitude x2cross.
   solcross(x2cross, julianDayET, flags) {
-    return this.#cross('swe_solcross', x2cross, julianDayET, flags);
+    return this.#solcross('swe_solcross', x2cross, julianDayET, flags);
   }
 
   // Julian day (UT) when the Sun next crosses ecliptic longitude x2cross.
   solcross_ut(x2cross, julianDayUT, flags) {
-    return this.#cross('swe_solcross_ut', x2cross, julianDayUT, flags);
+    return this.#solcross('swe_solcross_ut', x2cross, julianDayUT, flags);
   }
 
   // Julian day (ET) when the Moon next crosses ecliptic longitude x2cross.
@@ -1792,22 +1387,10 @@ class SwissEph {
 
   // Shared implementation for the Moon node-crossing functions.
   #mooncrossNode(fnName, julianDay, flags) {
-    const xlonPtr = this.SweModule._malloc(8);
-    const xlatPtr = this.SweModule._malloc(8);
-    const serrPtr = this.SweModule._malloc(256);
-    const jd = this.SweModule.ccall(
-      fnName,
-      'number',
-      ['number', 'number', 'pointer', 'pointer', 'pointer'],
-      [julianDay, flags, xlonPtr, xlatPtr, serrPtr]
-    );
-    const HEAPF64 = this.SweModule.HEAPF64;
-    const lon = HEAPF64[xlonPtr >> 3];
-    const lat = HEAPF64[xlatPtr >> 3];
-    this.SweModule._free(xlonPtr);
-    this.SweModule._free(xlatPtr);
-    this.SweModule._free(serrPtr);
-    return { jd, lon, lat };
+    this.#requireValid(fnName, { jd: julianDay });
+    const { ret, serr, outs } = this.#callC(fnName, [julianDay, flags, { out: 1 }, { out: 1 }, { serr: true }]);
+    const jd = this.#checkCrossing(fnName, ret, julianDay, serr);
+    return { jd, lon: outs[0][0], lat: outs[1][0] };
   }
 
   // Julian day (ET) when the Moon next crosses its node, with node position.
@@ -1822,19 +1405,13 @@ class SwissEph {
 
   // Shared implementation for the heliocentric crossing functions.
   #helioCross(fnName, planet, x2cross, julianDay, flags, direction) {
-    const jdPtr = this.SweModule._malloc(8);
-    const serrPtr = this.SweModule._malloc(256);
-    const retFlag = this.SweModule.ccall(
-      fnName,
-      'number',
-      ['number', 'number', 'number', 'number', 'number', 'pointer', 'pointer'],
-      [planet, x2cross, julianDay, flags, direction, jdPtr, serrPtr]
-    );
-    const jd = this.SweModule.HEAPF64[jdPtr >> 3];
-    if (retFlag < 0) this.#captureError(serrPtr); else this.#lastError = '';
-    this.SweModule._free(jdPtr);
-    this.SweModule._free(serrPtr);
-    return retFlag < 0 ? null : jd;
+    if (!this.#validInput(fnName, { jd: julianDay, angle: x2cross })) return null;
+    if (planet < 0) { // C never finds a crossing for SE_ECL_NUT (-1)
+      this.#lastError = `${fnName}: not possible for body ${planet}`;
+      return null;
+    }
+    const { ret, outs } = this.#callStatus(fnName, [planet, x2cross, julianDay, flags, direction, { out: 1 }]);
+    return ret < 0 ? null : outs[0][0];
   }
 
   // Julian day (ET) when a planet crosses longitude x2cross heliocentrically.
@@ -1849,65 +1426,42 @@ class SwissEph {
 
   // Gauquelin sector position of a planet or star. Returns null on error.
   gauquelin_sector(t_ut, planet, starname, flags, method, geopos, atpress, attemp) {
-    const name = starname || '';
-    const nameBuf = this.SweModule._malloc(name.length + 1);
-    this.SweModule.stringToUTF8(name, nameBuf, name.length + 1);
-    const geoPtr = this.#allocDoubles(geopos);
-    const dgsectPtr = this.SweModule._malloc(8);
-    const serrPtr = this.SweModule._malloc(256);
-    const retFlag = this.SweModule.ccall(
-      'swe_gauquelin_sector',
-      'number',
-      ['number', 'number', 'pointer', 'number', 'number', 'pointer', 'number', 'number', 'pointer', 'pointer'],
-      [t_ut, planet, nameBuf, flags, method, geoPtr, atpress, attemp, dgsectPtr, serrPtr]
-    );
-    const dgsect = this.SweModule.HEAPF64[dgsectPtr >> 3];
-    this.SweModule._free(nameBuf);
-    this.SweModule._free(geoPtr);
-    this.SweModule._free(dgsectPtr);
-    this.SweModule._free(serrPtr);
-    return retFlag < 0 ? null : dgsect;
+    if (!this.#validInput('swe_gauquelin_sector', { jd: t_ut, geopos })) return null;
+    const { ret, outs } = this.#callStatus('swe_gauquelin_sector', [
+      t_ut, planet, { text: starname }, flags, method, { in: geopos, min: 3 }, atpress, attemp, { out: 1 },
+    ]);
+    return ret < 0 ? null : outs[0][0];
   }
 
   // Planetocentric position: planet as seen from body `center`. Returns 6
   // values (like calc) or null on error.
   calc_pctr(julianDay, planet, center, flags) {
-    const resultPtr = this.SweModule._malloc(6 * 8);
-    const serrPtr = this.SweModule._malloc(256);
-    const retFlag = this.SweModule.ccall(
-      'swe_calc_pctr',
-      'number',
-      ['number', 'number', 'number', 'number', 'pointer', 'pointer'],
-      [julianDay, planet, center, flags, resultPtr, serrPtr]
-    );
-    const results = new Float64Array(this.SweModule.HEAPF64.buffer, resultPtr, 6).slice();
-    this.SweModule._free(resultPtr);
-    this.SweModule._free(serrPtr);
-    return retFlag < 0 ? null : results;
+    const { ret, outs } = this.#callStatus('swe_calc_pctr', [julianDay, planet, center, flags, { out: 6 }]);
+    return ret < 0 ? null : outs[0];
   }
 
   // Local apparent time -> local mean time. Returns the resulting Julian Day;
   // throws if the C library cannot compute it.
   lat_to_lmt(julianDayLat, geoLon) {
-    return this.#callChecked('swe_lat_to_lmt', ['number', 'number'], [julianDayLat, geoLon], 1).out[0];
+    return this.#callChecked('swe_lat_to_lmt', [julianDayLat, geoLon, { out: 1 }]).outs[0][0];
   }
 
   // Local mean time -> local apparent time. Returns the resulting Julian Day;
   // throws if the C library cannot compute it.
   lmt_to_lat(julianDayLmt, geoLon) {
-    return this.#callChecked('swe_lmt_to_lat', ['number', 'number'], [julianDayLmt, geoLon], 1).out[0];
+    return this.#callChecked('swe_lmt_to_lat', [julianDayLmt, geoLon, { out: 1 }]).outs[0][0];
   }
 
   // Path of the loaded Swiss Ephemeris shared library / module.
+  // Always '' in WebAssembly, so C is not called: its version writes a byte
+  // before the buffer when it finds no path.
   get_library_path() {
-    const bufPtr = this.SweModule._malloc(256);
-    const result = this.SweModule.ccall('swe_get_library_path', 'string', ['pointer'], [bufPtr]);
-    this.SweModule._free(bufPtr);
-    return result;
+    return '';
   }
 
   // Metadata of a currently open ephemeris file (0 = planet, 1 = moon, etc.).
   get_current_file_data(fileIndex) {
+    if (!(fileIndex >= 0 && fileIndex <= 4)) return { path: '', start: 0, end: 0, denum: 0 };
     const startPtr = this.SweModule._malloc(8);
     const endPtr = this.SweModule._malloc(8);
     const denumPtr = this.SweModule._malloc(4);
@@ -1917,13 +1471,13 @@ class SwissEph {
       ['number', 'pointer', 'pointer', 'pointer'],
       [fileIndex, startPtr, endPtr, denumPtr]
     );
-    const HEAPF64 = this.SweModule.HEAPF64;
-    const HEAP32 = new Int32Array(this.SweModule.HEAPF64.buffer);
+    const { HEAPF64, HEAP32 } = this.SweModule;
+    // C writes nothing when no file is open in this slot.
     const result = {
       path,
-      start: HEAPF64[startPtr >> 3],
-      end: HEAPF64[endPtr >> 3],
-      denum: HEAP32[denumPtr >> 2],
+      start: path ? HEAPF64[startPtr >> 3] : 0,
+      end: path ? HEAPF64[endPtr >> 3] : 0,
+      denum: path ? HEAP32[denumPtr >> 2] : 0,
     };
     this.SweModule._free(startPtr);
     this.SweModule._free(endPtr);
@@ -1942,29 +1496,28 @@ class SwissEph {
   }
 
   // Query the astronomical models (precession, nutation, ...) in use.
+  // `models` can be passed back to set_astro_models().
   get_astro_models(flags) {
     const samodPtr = this.SweModule._malloc(256);
-    const sdetPtr = this.SweModule._malloc(256);
-    this.SweModule.stringToUTF8('', samodPtr, 1); // empty input -> report defaults
+    const sdetPtr = this.SweModule._malloc(8192); // the report is longer than 256 bytes
+    // Any text that is neither empty, a version nor a model list leaves the
+    // current models untouched; an empty string would reset them.
+    this.SweModule.stringToUTF8('-', samodPtr, 256);
     this.SweModule.ccall(
       'swe_get_astro_models',
       'void',
       ['pointer', 'pointer', 'number'],
       [samodPtr, sdetPtr, flags]
     );
-    const models = this.SweModule.UTF8ToString(samodPtr);
     const details = this.SweModule.UTF8ToString(sdetPtr);
     this.SweModule._free(samodPtr);
     this.SweModule._free(sdetPtr);
-    return { models, details };
+    return { models: /-amod([\d,]+)/.exec(details)?.[1] ?? '', details };
   }
 
   // Select astronomical models (precession, nutation, ...).
   set_astro_models(models, flags) {
-    const buf = this.SweModule._malloc(models.length + 1);
-    this.SweModule.stringToUTF8(models, buf, models.length + 1);
-    this.SweModule.ccall('swe_set_astro_models', 'void', ['pointer', 'number'], [buf, flags]);
-    this.SweModule._free(buf);
+    this.SweModule.ccall('swe_set_astro_models', 'void', ['string', 'number'], [models, flags]);
   }
 
 }
