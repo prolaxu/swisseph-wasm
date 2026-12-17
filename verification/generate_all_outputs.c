@@ -6,6 +6,60 @@
 
 void print_comma() { printf(",\n"); }
 
+// === Functions compared output array by output array ===
+static char xserr[256], xstar[256];
+static double xa[50], xb[50], xgeo[3], xatm[4], xobs[6];
+
+// Reset every buffer: the C library modifies its inputs.
+static void xreset(const char *star) {
+    static const double g[3] = {85, 27, 1300}, a[4] = {1013.25, 15, 50, 0.25}, o[6] = {36, 1, 1, 1, 0, 0};
+    memset(xa, 0, sizeof xa); memset(xb, 0, sizeof xb);
+    memcpy(xgeo, g, sizeof g); memcpy(xatm, a, sizeof a); memcpy(xobs, o, sizeof o);
+    strcpy(xstar, star);
+}
+
+static void xprint(const char *name, int ret, const double *v, int n) {
+    static int first = 1;
+    printf("%s    \"%s\": {\"ret\": %d, \"v\": [", first ? "" : ",\n", name, ret);
+    for (int i = 0; i < n; i++) printf("%s%.15g", i ? ", " : "", v[i]);
+    printf("]}");
+    first = 0;
+}
+
+static void print_arrays(void) {
+    const double J = 2451545.0;
+    const char *objects[] = {"venus", "Sirius"};
+    char name[80];
+    int r;
+    printf("  \"arrays\": {\n");
+    for (int i = 0; i < 2; i++) {
+        xreset(objects[i]); r = swe_heliacal_ut(J, xgeo, xatm, xobs, xstar, 1, SEFLG_SWIEPH, xa, xserr);
+        sprintf(name, "heliacal_ut.%s", objects[i]); xprint(name, r, xa, 3);
+        xreset(objects[i]); r = swe_heliacal_pheno_ut(J, xgeo, xatm, xobs, xstar, 1, SEFLG_SWIEPH, xa, xserr);
+        sprintf(name, "heliacal_pheno_ut.%s", objects[i]); xprint(name, r, xa, 28);
+    }
+    xreset("jupiter"); r = swe_vis_limit_mag(J + 0.15, xgeo, xatm, xobs, xstar, SEFLG_SWIEPH, xa, xserr); xprint("vis_limit_mag", r, xa, 8);
+    for (int i = 0; i < 2; i++) {
+        const char *star = i ? "Regulus" : "", *tag = i ? "star" : "planet";
+        int ipl = i ? SE_SUN : SE_MERCURY;
+        xreset(star); r = swe_lun_occult_where(J, ipl, xstar, SEFLG_SWIEPH, xa, xb, xserr); sprintf(name, "lun_occult_where.%s", tag); xprint(name, r, xa, 2);
+        xreset(star); r = swe_lun_occult_when_loc(J, ipl, xstar, SEFLG_SWIEPH, xgeo, xa, xb, 0, xserr);
+        sprintf(name, "lun_occult_when_loc.tret.%s", tag); xprint(name, r, xa, 5);
+        sprintf(name, "lun_occult_when_loc.attr.%s", tag); xprint(name, r, xb, 8);
+        xreset(star); r = swe_lun_occult_when_glob(J, ipl, xstar, SEFLG_SWIEPH, 0, xa, 0, xserr); sprintf(name, "lun_occult_when_glob.%s", tag); xprint(name, r, xa, 8);
+        xreset(star); r = swe_rise_trans_true_hor(J, ipl, xstar, SEFLG_SWIEPH, SE_CALC_RISE, xgeo, 1013, 15, 1.5, xa, xserr); sprintf(name, "rise_trans_true_hor.%s", tag); xprint(name, r, xa, 1);
+    }
+    xreset(""); r = swe_sol_eclipse_when_loc(J, SEFLG_SWIEPH, xgeo, xa, xb, 0, xserr);
+    xprint("sol_eclipse_when_loc.tret", r, xa, 5); xprint("sol_eclipse_when_loc.attr", r, xb, 11);
+    double tmax = xa[0];
+    xreset(""); r = swe_sol_eclipse_how(tmax, SEFLG_SWIEPH, xgeo, xb, xserr); xprint("sol_eclipse_how", r, xb, 11);
+    xreset(""); r = swe_lun_eclipse_when_loc(J, SEFLG_SWIEPH, xgeo, xa, xb, 0, xserr);
+    xprint("lun_eclipse_when_loc.tret", r, xa, 10); xprint("lun_eclipse_when_loc.attr", r, xb, 11);
+    xreset(""); r = swe_houses(J, 27, 85, 'G', xa, xb); xprint("houses.G", r, xa, 37);
+    xreset(""); xb[9] = -23; r = swe_houses_armc_ex2(100, 27, 23.4, 'I', xa, xb, NULL, NULL, xserr); xprint("houses_armc_ex2.I", r, xa, 13);
+    printf("\n  }");
+}
+
 int main() {
     double jd, result;
     int year, month, day, retval;
@@ -319,6 +373,8 @@ int main() {
     printf("    \"helio_cross_ut\": %.15f\n", hcu_jd);
 
     printf("  }"); print_comma();
+
+    print_arrays(); print_comma();
 
     // === String Formatting ===
     printf("  \"strings\": {\n");

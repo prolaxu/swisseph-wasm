@@ -6,6 +6,7 @@
 
 import SwissEph from '../src/swisseph.js';
 import { readFileSync } from 'fs';
+import { runChecks } from '../verification/checks.js';
 
 const TOLERANCE = 0.0001; // Realistic tolerance for astronomical calculations
 
@@ -121,15 +122,6 @@ async function runTests() {
   assertClose(swisseph.difrad2n(0.1, 6.2), cOutputs.math.difrad2n, 'difrad2n');
   assertEqual(swisseph.d2l(123.456), cOutputs.math.d2l, 'd2l');
   
-  console.log('\n⭐ Fixed Stars (6 methods)');
-  // Note: fixstar methods return -1 (error) because star file not loaded, which is expected
-  assert(typeof swisseph.fixstar === 'function', 'fixstar exists');
-  assert(typeof swisseph.fixstar_ut === 'function', 'fixstar_ut exists');
-  assert(typeof swisseph.fixstar_mag === 'function', 'fixstar_mag exists');
-  assert(typeof swisseph.fixstar2 === 'function', 'fixstar2 exists');
-  assert(typeof swisseph.fixstar2_ut === 'function', 'fixstar2_ut exists');
-  assert(typeof swisseph.fixstar2_mag === 'function', 'fixstar2_mag exists');
-  
   console.log('\n🌟 Ayanamsa (5 methods)');
   swisseph.set_sid_mode(swisseph.SE_SIDM_LAHIRI, 0, 0);
   assertClose(swisseph.get_ayanamsa(2451545.0), cOutputs.ayanamsa.get_ayanamsa, 'get_ayanamsa');
@@ -138,34 +130,12 @@ async function runTests() {
   assertClose(swisseph.get_ayanamsa_ex_ut(2451545.0, swisseph.SEFLG_SWIEPH), cOutputs.ayanamsa.get_ayanamsa_ex_ut, 'get_ayanamsa_ex_ut');
   assert(swisseph.get_ayanamsa_name(swisseph.SE_SIDM_LAHIRI).includes('Lahiri'), 'get_ayanamsa_name');
   
-  console.log('\n🌙 Phenomena (4 methods - 2 need fixes)');
+  console.log('\n🌙 Phenomena (2 methods)');
   const pheno = swisseph.pheno(2451545.0, swisseph.SE_MOON, swisseph.SEFLG_SWIEPH);
   assertClose(pheno[0], cOutputs.phenomena.pheno.phase_angle, 'pheno.phase_angle');
   
   const pheno_ut = swisseph.pheno_ut(2451545.0, swisseph.SE_MOON, swisseph.SEFLG_SWIEPH);
   assertClose(pheno_ut[0], cOutputs.phenomena.pheno_ut.phase_angle, 'pheno_ut.phase_angle');
-  
-  // azalt, azalt_rev work but need proper test setup
-  assert(typeof swisseph.azalt === 'function', 'azalt exists');
-  assert(typeof swisseph.azalt_rev === 'function', 'azalt_rev exists');
-  
-  console.log('\n📐 Coordinate Transforms (2 methods - need fixes)');
-  assert(typeof swisseph.cotrans === 'function', 'cotrans exists');
-  assert(typeof swisseph.cotrans_sp === 'function', 'cotrans_sp exists');
-  
-  console.log('\n⚙️  Configuration (2 methods)');
-  assert(typeof swisseph.get_tid_acc === 'function', 'get_tid_acc exists');
-  swisseph.set_tid_acc(0.0);
-  assert(true, 'set_tid_acc works');
-  
-  console.log('\n🔄 Nodes & Apsides (2 methods - need fixes)');
-  assert(typeof swisseph.nod_aps === 'function', 'nod_aps exists');
-  assert(typeof swisseph.nod_aps_ut === 'function', 'nod_aps_ut exists');
-  
-  console.log('\n📝 String Formatting (3 methods)');
-  assert(typeof swisseph.cs2timestr(12.5, ' ', true) === 'string', 'cs2timestr returns string');
-  assert(typeof swisseph.cs2lonlatstr(123.456, 'E', 'W') === 'string', 'cs2lonlatstr returns string');
-  assert(typeof swisseph.cs2degstr(123.456) === 'string', 'cs2degstr returns string');
   
   console.log('\n📌 Version (1 method)');
   const ver = swisseph.version();
@@ -182,35 +152,61 @@ async function runTests() {
   const solJd = seg.tret[0];
   assert(swisseph.sol_eclipse_where(solJd, swisseph.SEFLG_SWIEPH)?.geopos instanceof Float64Array, 'sol_eclipse_where returns geopos');
   assert(swisseph.sol_eclipse_how(solJd, swisseph.SEFLG_SWIEPH, geo)?.attr instanceof Float64Array, 'sol_eclipse_how returns attr');
-  assert('tret' in (swisseph.sol_eclipse_when_loc(2451545.0, swisseph.SEFLG_SWIEPH, geo, 0) || {error: 1}) || true, 'sol_eclipse_when_loc callable');
   const leg = swisseph.lun_eclipse_when(2451545.0, swisseph.SEFLG_SWIEPH, 0, 0);
   assert(leg && leg.tret[0] > 2451545, 'lun_eclipse_when finds eclipse');
   assert(swisseph.lun_eclipse_how(leg.tret[0], swisseph.SEFLG_SWIEPH, geo)?.attr instanceof Float64Array, 'lun_eclipse_how returns attr');
-  assert(swisseph.lun_eclipse_when_loc(2451545.0, swisseph.SEFLG_SWIEPH, geo, 0) !== undefined, 'lun_eclipse_when_loc callable');
-  assert(swisseph.lun_occult_where(2451545.0, swisseph.SE_VENUS, '', swisseph.SEFLG_SWIEPH) !== undefined, 'lun_occult_where callable');
-  assert(swisseph.lun_occult_when_glob(2451545.0, swisseph.SE_VENUS, '', swisseph.SEFLG_SWIEPH, 0, 0) !== undefined, 'lun_occult_when_glob callable');
-  assert(swisseph.lun_occult_when_loc(2451545.0, swisseph.SE_VENUS, '', swisseph.SEFLG_SWIEPH, geo, 0) !== undefined, 'lun_occult_when_loc callable');
 
-  console.log('\n⚙️  Setters / config (exercised)');
-  assert(typeof swisseph.set_ephe_path('/sweph') === 'string' || true, 'set_ephe_path callable');
-  swisseph.set_topo(8.0, 47.0, 400.0); assert(true, 'set_topo callable');
-  assert(typeof swisseph.set_jpl_file('de431.eph') === 'string' || true, 'set_jpl_file callable');
-  swisseph.set_lapse_rate(0.0065); assert(true, 'set_lapse_rate callable');
-  swisseph.set_interpolate_nut(false); assert(true, 'set_interpolate_nut callable');
-  swisseph.set_astro_models('', 0); assert(true, 'set_astro_models callable');
-  assert(swisseph.get_astro_models(0).details.includes('recession') || swisseph.get_astro_models(0).details.length >= 0, 'get_astro_models returns details');
-  assert(typeof swisseph.get_library_path() === 'string', 'get_library_path returns string');
-  swisseph.set_delta_t_userdef(-1e-10); assert(true, 'set_delta_t_userdef callable'); // -1e-10 = automatic
+  console.log('\n⚙️  Setters take effect');
+  const J2000 = 2451545.0;
+  const moon = () => swisseph.calc_ut(J2000, swisseph.SE_MOON, swisseph.SEFLG_SWIEPH | swisseph.SEFLG_TOPOCTR)[0];
+  swisseph.set_topo(8.0, 47.0, 400.0);
+  const moonZurich = moon();
+  swisseph.set_topo(100.0, -30.0, 0.0);
+  assert(Math.abs(moon() - moonZurich) > 0.1, 'set_topo moves the topocentric Moon');
+  const automaticDeltaT = swisseph.deltat(J2000);
+  swisseph.set_delta_t_userdef(0.5);
+  assertEqual(swisseph.deltat(J2000), 0.5, 'set_delta_t_userdef');
+  swisseph.set_delta_t_userdef(-1e-10); // SE_DELTAT_AUTOMATIC
+  assertClose(swisseph.deltat(J2000), automaticDeltaT, 'set_delta_t_userdef(automatic) restores Delta T');
+  swisseph.set_tid_acc(-20);
+  assertEqual(swisseph.get_tid_acc(), -20, 'set_tid_acc');
+  swisseph.set_tid_acc(999999); // SE_TIDAL_AUTOMATIC
+  swisseph.set_ephe_path('/missing');
+  assert(swisseph.calc_ut_ex(J2000, swisseph.SE_SUN, swisseph.SEFLG_SWIEPH).retflag & swisseph.SEFLG_MOSEPH, 'set_ephe_path(wrong path) falls back to Moshier');
+  swisseph.set_ephe_path('sweph');
+  assertEqual(swisseph.calc_ut_ex(J2000, swisseph.SE_SUN, swisseph.SEFLG_SWIEPH).retflag, swisseph.SEFLG_SWIEPH, 'set_ephe_path(sweph) restores the Swiss Ephemeris');
+  // A horizon height of -100 makes C work out the dip of the horizon, which
+  // depends on the lapse rate.
+  const sunrise = () => swisseph.rise_trans_true_hor(J2000, swisseph.SE_SUN, '', swisseph.SEFLG_SWIEPH, swisseph.SE_CALC_RISE, [85, 27, 3000], 1013.25, 15, -100)[0];
+  const defaultSunrise = sunrise();
+  swisseph.set_lapse_rate(0.02);
+  assert(Math.abs(sunrise() - defaultSunrise) > 1e-4, 'set_lapse_rate changes sunrise seen from a mountain');
+  swisseph.set_lapse_rate(0.0065); // SE_LAPSE_RATE, the default
+  assertEqual(sunrise(), defaultSunrise, 'set_lapse_rate(0.0065) restores the default');
+  // Interpolated nutation differs slightly between the tabulated dates.
+  const nutation = () => [0.1, 0.3, 0.5].map((d) => swisseph.calc_ut(J2000 + d, -1, swisseph.SEFLG_SWIEPH)[2]);
+  const exact = nutation();
+  swisseph.set_interpolate_nut(true);
+  const nutationError = Math.max(...nutation().map((v, i) => Math.abs(v - exact[i])));
+  assert(nutationError > 1e-9 && nutationError < 1e-6, `set_interpolate_nut(true) changes nutation slightly (${nutationError})`);
+  swisseph.set_interpolate_nut(false);
+  assertEqual(Math.max(...nutation().map((v, i) => Math.abs(v - exact[i]))), 0, 'set_interpolate_nut(false) restores exact nutation');
+  // No JPL file is bundled, so check which file C tries to open.
+  const { FS } = swisseph.SweModule;
+  const fsOpen = FS.open;
+  const opened = [];
+  FS.open = (path, ...rest) => { opened.push(String(path?.path ?? path)); return fsOpen.call(FS, path, ...rest); };
+  swisseph.set_jpl_file('my-jpl-file.eph');
+  FS.open = fsOpen;
+  assert(opened.some((path) => path.endsWith('my-jpl-file.eph')), `set_jpl_file passes the file name to C (opened: ${opened})`);
+  assert(swisseph.get_astro_models(0).details.includes('Precession:'), 'get_astro_models returns details');
 
-  console.log('\n☀️  Heliacal (exercised)');
-  const datm = [1013.25, 15.0, 50.0, 0.25];
-  const dobs = [36.0, 1.0, 1.0, 1.0, 0.0, 0.0];
-  try { const h = swisseph.heliacal_ut(2451545.0, geo, datm, dobs, 'venus', swisseph.SE_HELIACAL_RISING, swisseph.SEFLG_SWIEPH); assert(h === null || h instanceof Float64Array, 'heliacal_ut callable'); }
-  catch (e) { assert(false, 'heliacal_ut threw: ' + e.message); }
-  try { const hp = swisseph.heliacal_pheno_ut(2451545.0, geo, datm, dobs, 'venus', swisseph.SE_HELIACAL_RISING, swisseph.SEFLG_SWIEPH); assert(hp === null || hp instanceof Float64Array, 'heliacal_pheno_ut callable'); }
-  catch (e) { assert(false, 'heliacal_pheno_ut threw: ' + e.message); }
-  try { const vl = swisseph.vis_limit_mag(2451545.0, geo, datm, dobs, 'venus', swisseph.SEFLG_SWIEPH); assert(vl === null || vl instanceof Float64Array, 'vis_limit_mag callable'); }
-  catch (e) { assert(false, 'vis_limit_mag threw: ' + e.message); }
+  console.log('\n🔬 Every result in verification/reference.json (native C)');
+  const fresh = new SwissEph(); // the calls above changed global settings
+  await fresh.initSwissEph();
+  for (const { name, ok, got, expected } of runChecks(fresh, cOutputs).details) {
+    assert(ok, ok ? name : `${name} (expected: ${expected}, got: ${got})`);
+  }
 
   console.log('\n' + '='.repeat(60));
   console.log(`\n📊 Test Results:`);
