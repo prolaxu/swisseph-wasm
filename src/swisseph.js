@@ -398,6 +398,8 @@ class SwissEph {
 
   // The most recent error message from the C library, or '' if the last
   // serr-returning call succeeded. Useful when a method returns null / { error }.
+  // After a successful calc / calc_ut it holds the C warning, if any (for
+  // example the fallback to the Moshier ephemeris).
   getLastError() {
     return this.#lastError;
   }
@@ -407,6 +409,38 @@ class SwissEph {
   #captureError(serrPtr) {
     this.#lastError = serrPtr ? this.SweModule.UTF8ToString(serrPtr) : '';
     return this.#lastError;
+  }
+
+  // Call a C function whose last two arguments are (double *out, char *serr).
+  // Throws if it returns an error code (< 0). On success the serr text, which
+  // may hold a warning, is returned and stored for getLastError().
+  #callChecked(fnName, argTypes, args, outCount) {
+    const outPtr = this.SweModule._malloc(outCount * Float64Array.BYTES_PER_ELEMENT);
+    const serrPtr = this.SweModule._malloc(256);
+    try {
+      this.SweModule.HEAP32[serrPtr >> 2] = 0; // C leaves serr untouched when it has nothing to report
+      const ret = this.SweModule.ccall(
+        fnName,
+        'number',
+        [...argTypes, 'pointer', 'pointer'],
+        [...args, outPtr, serrPtr]
+      );
+      const warning = this.#captureError(serrPtr);
+      if (ret < 0) throw new Error(`Error in ${fnName}: ${warning}`);
+      const start = outPtr >> 3;
+      return { ret, out: this.SweModule.HEAPF64.slice(start, start + outCount), warning };
+    } finally {
+      this.SweModule._free(outPtr);
+      this.SweModule._free(serrPtr);
+    }
+  }
+
+  // Shared implementation for swe_calc / swe_calc_ut.
+  #calcPos(fnName, julianDay, body, flags) {
+    const { ret, out, warning } = this.#callChecked(
+      fnName, ['number', 'number', 'number'], [julianDay, body, flags], 6
+    );
+    return { xx: out, retflag: ret, warning };
   }
 
   // Allocate a heap buffer and copy a JS array of doubles into it. Returns the
@@ -538,30 +572,15 @@ class SwissEph {
   }
 
   calc_ut(julianDay, body, flags) {
-    const resultPtr = this.SweModule._malloc(6 * Float64Array.BYTES_PER_ELEMENT);
-    const errorBuffer = this.SweModule._malloc(256);
-    const retFlag = this.SweModule.ccall(
-      'swe_calc_ut',
-      'number',
-      ['number', 'number', 'number', 'pointer', 'pointer'],
-      [julianDay, body, flags, resultPtr, errorBuffer]
-    );
+    return this.#calcPos('swe_calc_ut', julianDay, body, flags).xx;
+  }
 
-    if (retFlag < 0) {
-      const error = this.SweModule.UTF8ToString(errorBuffer);
-      this.SweModule._free(resultPtr);
-      this.SweModule._free(errorBuffer);
-      this.#lastError = error;
-      throw new Error(`Error in swe_calc_ut: ${error}`);
-    }
-
-    // Copy data to a safe array before freeing memory
-    const start = resultPtr / 8;
-    const result = this.SweModule.HEAPF64.slice(start, start + 6);
-    
-    this.SweModule._free(resultPtr);
-    this.SweModule._free(errorBuffer);
-    return result;
+  // Like calc_ut(), but also returns the flags the C library actually used and
+  // its warning text: { xx, retflag, warning }. When no .se1 file covers the
+  // date, C falls back to Moshier: retflag then has SEFLG_MOSEPH set instead of
+  // SEFLG_SWIEPH.
+  calc_ut_ex(julianDay, body, flags) {
+    return this.#calcPos('swe_calc_ut', julianDay, body, flags);
   }
 
   deltat(julianDay) {
@@ -738,19 +757,17 @@ class SwissEph {
 
 
 
+  // Throws if the date or time is invalid.
   utc_to_jd(year, month, day, hour, minute, second, gregflag) {
-    const resultPtr = this.SweModule._malloc(2 * Float64Array.BYTES_PER_ELEMENT);
-    this.SweModule.ccall(
+    const { out } = this.#callChecked(
       'swe_utc_to_jd',
-      'void',
-      ['number', 'number', 'number', 'number', 'number', 'number', 'number', 'pointer'],
-      [year, month, day, hour, minute, second, gregflag, resultPtr]
+      ['number', 'number', 'number', 'number', 'number', 'number', 'number'],
+      [year, month, day, hour, minute, second, gregflag],
+      2
     );
-    const result = new Float64Array(this.SweModule.HEAPF64.buffer, resultPtr, 2).slice();
-    this.SweModule._free(resultPtr);
     return {
-      julianDayET: result[0],
-      julianDayUT: result[1],
+      julianDayET: out[0],
+      julianDayUT: out[1],
     };
   }
 
@@ -874,32 +891,20 @@ class SwissEph {
   }
 
   calc(julianDay, body, flags) {
-    const resultPtr = this.SweModule._malloc(6 * Float64Array.BYTES_PER_ELEMENT);
-    const errorBuffer = this.SweModule._malloc(256);
-    const retFlag = this.SweModule.ccall(
-      'swe_calc',
-      'number',
-      ['number', 'number', 'number', 'pointer', 'pointer'],
-      [julianDay, body, flags, resultPtr, errorBuffer]
-    );
-    if (retFlag < 0) {
-      const error = this.SweModule.UTF8ToString(errorBuffer);
-      this.SweModule._free(resultPtr);
-      this.SweModule._free(errorBuffer);
-      this.#lastError = error;
-      throw new Error(`Error in swe_calc: ${error}`);
-    }
-    const results = new Float64Array(this.SweModule.HEAPF64.buffer, resultPtr, 6).slice();
-    this.SweModule._free(resultPtr);
-    this.SweModule._free(errorBuffer);
+    const { xx } = this.#calcPos('swe_calc', julianDay, body, flags);
     return {
-      longitude: results[0],
-      latitude: results[1],
-      distance: results[2],
-      longitudeSpeed: results[3],
-      latitudeSpeed: results[4],
-      distanceSpeed: results[5],
+      longitude: xx[0],
+      latitude: xx[1],
+      distance: xx[2],
+      longitudeSpeed: xx[3],
+      latitudeSpeed: xx[4],
+      distanceSpeed: xx[5],
     };
+  }
+
+  // Like calc_ut_ex(), for Ephemeris Time (TT).
+  calc_ex(julianDay, body, flags) {
+    return this.#calcPos('swe_calc', julianDay, body, flags);
   }
 
   // Shared implementation for swe_fixstar / swe_fixstar_ut / swe_fixstar2 /
@@ -1881,36 +1886,16 @@ class SwissEph {
     return retFlag < 0 ? null : results;
   }
 
-  // Local apparent time -> local mean time. Returns the resulting Julian Day.
+  // Local apparent time -> local mean time. Returns the resulting Julian Day;
+  // throws if the C library cannot compute it.
   lat_to_lmt(julianDayLat, geoLon) {
-    const outPtr = this.SweModule._malloc(8);
-    const serrPtr = this.SweModule._malloc(256);
-    this.SweModule.ccall(
-      'swe_lat_to_lmt',
-      'number',
-      ['number', 'number', 'pointer', 'pointer'],
-      [julianDayLat, geoLon, outPtr, serrPtr]
-    );
-    const result = this.SweModule.HEAPF64[outPtr >> 3];
-    this.SweModule._free(outPtr);
-    this.SweModule._free(serrPtr);
-    return result;
+    return this.#callChecked('swe_lat_to_lmt', ['number', 'number'], [julianDayLat, geoLon], 1).out[0];
   }
 
-  // Local mean time -> local apparent time. Returns the resulting Julian Day.
+  // Local mean time -> local apparent time. Returns the resulting Julian Day;
+  // throws if the C library cannot compute it.
   lmt_to_lat(julianDayLmt, geoLon) {
-    const outPtr = this.SweModule._malloc(8);
-    const serrPtr = this.SweModule._malloc(256);
-    this.SweModule.ccall(
-      'swe_lmt_to_lat',
-      'number',
-      ['number', 'number', 'pointer', 'pointer'],
-      [julianDayLmt, geoLon, outPtr, serrPtr]
-    );
-    const result = this.SweModule.HEAPF64[outPtr >> 3];
-    this.SweModule._free(outPtr);
-    this.SweModule._free(serrPtr);
-    return result;
+    return this.#callChecked('swe_lmt_to_lat', ['number', 'number'], [julianDayLmt, geoLon], 1).out[0];
   }
 
   // Path of the loaded Swiss Ephemeris shared library / module.

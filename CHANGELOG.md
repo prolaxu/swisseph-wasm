@@ -4,6 +4,24 @@ All notable changes to this project are documented here. This project adheres
 to [Semantic Versioning](https://semver.org/). Since 1.0.0, breaking changes
 only happen in a new major version (pre-1.0, they bumped the minor version).
 
+## [Unreleased]
+
+### Added
+
+- **`calc_ut_ex()` and `calc_ex()`** return `{ xx, retflag, warning }`, so you
+  can tell when the C library fell back from the Swiss Ephemeris files to
+  Moshier, for example for dates outside 1800–2399 (#9).
+
+### Fixed
+
+- **`utc_to_jd()` throws on an invalid date or time.** Before, it ignored the C
+  error and returned the previous call's Julian Days or uninitialized memory.
+  Results for valid input are unchanged (#9).
+- **`lat_to_lmt()` and `lmt_to_lat()` throw when the C library fails.** Before,
+  they returned the input unchanged (#9).
+- **`getLastError()` after `calc()` / `calc_ut()`** now holds the C warning, if
+  any, and is cleared by a clean call instead of keeping an older error (#9).
+
 ## [1.0.0] - 2026-12-08
 
 First stable release. **No breaking changes from 0.1.0**: every method,

@@ -121,6 +121,16 @@ const result = swe.calc_ut(jd, swe.SE_SUN, swe.SEFLG_SWIEPH);
 
 **Returns:** Float64Array with [longitude, latitude, distance, speed]
 
+#### `calc_ut_ex(jd, planet, flags)` / `calc_ex(jd, planet, flags)`
+Like `calc_ut` / `calc`, but also return the flags the C library actually used and its warning text. Use them to detect the fallback to the Moshier ephemeris, for example for dates outside the bundled 1800–2399 files.
+
+```javascript
+const { xx, retflag, warning } = swe.calc_ut_ex(jd, swe.SE_MOON, swe.SEFLG_SWIEPH);
+if (retflag & swe.SEFLG_MOSEPH) console.warn(warning);
+```
+
+**Returns:** `{ xx: Float64Array(6), retflag: number, warning: string }`
+
 #### `calc(jd, planet, flags)`
 Calculates planetary positions (alternative method with more detailed output).
 
@@ -163,6 +173,8 @@ Converts UTC time to Julian Day.
 const result = swe.utc_to_jd(2023, 6, 15, 12, 30, 0, swe.SE_GREG_CAL);
 // Returns: { julianDayET: number, julianDayUT: number }
 ```
+
+Throws if the date or time is invalid (for example February 30).
 
 ### Date Conversion Functions
 

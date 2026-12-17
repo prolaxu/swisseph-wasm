@@ -136,6 +136,13 @@ The bundled files are:
 
 **Date coverage** of the bundled `.se1` files is approximately **1800–2400 AD**. That range covers the vast majority of astrological and astronomical use cases without any extra configuration.
 
+Outside that range the C library silently falls back to the built-in, slightly less precise Moshier ephemeris. Use `calc_ut_ex()` to detect it:
+
+```javascript
+const { xx, retflag, warning } = swe.calc_ut_ex(jd, swe.SE_MOON, swe.SEFLG_SWIEPH);
+if (retflag & swe.SEFLG_MOSEPH) console.warn(warning); // "SwissEph file 'sepl_12.se1' not found … using Moshier eph."
+```
+
 > Note: `compile.sh` preloads each required data file explicitly (see the list above). The `seas_18.se1` asteroid-name file `seasnam.txt` (~9.5 MB) is intentionally **not** bundled, since no exported function reads it — this keeps `swisseph.data` small.
 
 ## 🛠️ Building from source

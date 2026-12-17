@@ -116,7 +116,10 @@ swe.close();
 
 ## Error handling
 
-- `calc` / `calc_ut` **throw** on error (message included).
+- `calc` / `calc_ut` (and their `_ex` variants), `utc_to_jd`, `lat_to_lmt` and
+  `lmt_to_lat` **throw** on error (message included).
+- Outside the bundled 1800–2399 files, `calc*` succeeds but falls back to
+  Moshier. Detect it with `calc_ut_ex(...)`: `retflag & swe.SEFLG_MOSEPH`.
 - Most other fallible methods **return `null`** (or `{ error }` for
   `nod_aps`). After a null/`{error}`, call **`swe.getLastError()`** for the C
   library's message (populated by `calc*`, `fixstar*`, `nod_aps*`,
@@ -128,6 +131,7 @@ swe.close();
   Cusps are `cusps[1]..cusps[12]` (index 0 unused). `ascmc[0]`=Ascendant, `[1]`=MC.
 - `calc(jd, ipl, flags)` → `{ longitude, latitude, distance, longitudeSpeed, latitudeSpeed, distanceSpeed }`.
 - `calc_ut(...)` → `Float64Array(6)` `[lon, lat, dist, lonSpeed, latSpeed, distSpeed]`.
+- `calc_ut_ex(...)` / `calc_ex(...)` → `{ xx: Float64Array(6), retflag, warning }` (`xx` as in `calc_ut`).
 - `nod_aps(...)` → `{ ascending, descending, perihelion, aphelion, asc_node, desc_node, peri_lon, aphe_lon }` or `{ error }`.
 - `refrac(inalt, atpress, attemp, calcFlag)` → number (converted altitude).
 - Eclipses/occultations: `*_where` → `{ retFlag, geopos, attr }`; `*_how` →

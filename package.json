@@ -30,7 +30,7 @@
     "LICENSE"
   ],
   "scripts": {
-    "test": "node tests/swisseph.test.js && node tests/api-compat.test.js",
+    "test": "node tests/swisseph.test.js && node tests/api-compat.test.js && node tests/c-errors.test.js",
     "prepublishOnly": "npm test",
     "demo": "python3 -m http.server 8000",
     "docs": "echo 'Docs in ./docs (start: docs/README.md). Live playground: https://prolaxu.github.io/swisseph-wasm/examples/playground.html'",

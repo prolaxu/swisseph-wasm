@@ -86,6 +86,18 @@ declare module 'swisseph-wasm' {
     calc_ut(jd: number, planet: number, flags: number): Float64Array;
 
     /**
+     * Like calc_ut(), but also returns the flags the C library actually used and
+     * its warning text ('' if none). When no .se1 file covers the date, the C
+     * library falls back to Moshier: `retflag` then has SEFLG_MOSEPH set instead
+     * of SEFLG_SWIEPH. `xx` is [longitude, latitude, distance, and their speeds].
+     */
+    calc_ut_ex(jd: number, planet: number, flags: number): {
+      xx: Float64Array;
+      retflag: number;
+      warning: string;
+    };
+
+    /**
      * Calculate planetary positions with detailed output
      */
     calc(jd: number, planet: number, flags: number): {
@@ -95,6 +107,18 @@ declare module 'swisseph-wasm' {
       longitudeSpeed: number;
       latitudeSpeed: number;
       distanceSpeed: number;
+    };
+
+    /**
+     * Like calc(), but also returns the flags the C library actually used and
+     * its warning text ('' if none). When no .se1 file covers the date, the C
+     * library falls back to Moshier: `retflag` then has SEFLG_MOSEPH set instead
+     * of SEFLG_SWIEPH. `xx` is [longitude, latitude, distance, and their speeds].
+     */
+    calc_ex(jd: number, planet: number, flags: number): {
+      xx: Float64Array;
+      retflag: number;
+      warning: string;
     };
 
     /**
@@ -108,7 +132,7 @@ declare module 'swisseph-wasm' {
     sidtime(jd: number): number;
 
     /**
-     * Convert UTC time to Julian Day
+     * Convert UTC time to Julian Day. Throws if the date or time is invalid.
      */
     utc_to_jd(year: number, month: number, day: number, hour: number, minute: number, second: number, gregflag: number): {
       julianDayET: number;
@@ -588,12 +612,14 @@ declare module 'swisseph-wasm' {
     calc_pctr(jd: number, planet: number, center: number, flags: number): Float64Array | null;
 
     /**
-     * Local apparent time to local mean time. Returns the resulting Julian Day.
+     * Local apparent time to local mean time. Returns the resulting Julian Day;
+     * throws if the C library cannot compute it.
      */
     lat_to_lmt(jdLat: number, geolon: number): number;
 
     /**
-     * Local mean time to local apparent time. Returns the resulting Julian Day.
+     * Local mean time to local apparent time. Returns the resulting Julian Day;
+     * throws if the C library cannot compute it.
      */
     lmt_to_lat(jdLmt: number, geolon: number): number;
 
@@ -630,7 +656,8 @@ declare module 'swisseph-wasm' {
     /**
      * The most recent error message from the underlying C library, or '' if the
      * last call succeeded. Populated by methods that return null / { error } on
-     * failure (calc, calc_ut, fixstar*, nod_aps, helio_cross*).
+     * failure (calc, calc_ut, fixstar*, nod_aps, helio_cross*). After a successful
+     * calc / calc_ut it holds the C warning, if any (e.g. the Moshier fallback).
      */
     getLastError(): string;
 
