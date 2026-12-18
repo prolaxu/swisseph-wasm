@@ -156,12 +156,12 @@ The prebuilt `wasm/` directory is committed, so **you do not need to build anyth
   ```bash
   git clone https://github.com/emscripten-core/emsdk.git
   cd emsdk
-  ./emsdk install latest
-  ./emsdk activate latest
+  ./emsdk install 6.0.3
+  ./emsdk activate 6.0.3
   source ./emsdk_env.sh        # puts emcc on your PATH for this shell
   ```
 
-  See <https://emscripten.org/docs/getting_started/downloads.html> for details. This build is known to work with Emscripten 3.x.
+  See <https://emscripten.org/docs/getting_started/downloads.html> for details. The committed `wasm/` files are built with emsdk **6.0.3**; CI rebuilds them with that version and fails if the result differs.
 
 - **Node.js ≥ 18** — to run the test suite.
 

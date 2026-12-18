@@ -4,6 +4,13 @@ All notable changes to this project are documented here. This project adheres
 to [Semantic Versioning](https://semver.org/). Since 1.0.0, breaking changes
 only happen in a new major version (pre-1.0, they bumped the minor version).
 
+## [Unreleased]
+
+### Changed
+
+- CI pins emsdk to 6.0.3 and fails if the committed `wasm/` files differ from
+  a build of the vendored source (#9).
+
 ## [1.1.0] - 2026-12-18
 
 ### Added
