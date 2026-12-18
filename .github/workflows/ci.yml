@@ -83,7 +83,11 @@ jobs:
       - name: Rebuild wasm from vendored source
         run: bash tools/compile.sh
       - name: Fail if committed wasm/ differs from the source build
-        run: git --no-pager diff --stat --exit-code -- wasm/
+        run: |
+          git --no-pager diff --stat -- wasm/
+          changes="$(git status --porcelain -- wasm/)"
+          echo "$changes"
+          test -z "$changes"
       - name: Tests against freshly built wasm
         run: npm test
       - name: JS-vs-C verification against freshly built wasm
