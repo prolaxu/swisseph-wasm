@@ -78,11 +78,16 @@ jobs:
           node-version: 22
       - uses: mymindstorm/setup-emsdk@v14
         with:
-          version: latest
+          # Keep in sync with the README. When bumping, commit the rebuilt wasm/ too.
+          version: 6.0.3
       - name: Rebuild wasm from vendored source
         run: bash tools/compile.sh
-      - name: Report any drift vs committed wasm (informational)
-        run: git --no-pager diff --stat -- wasm/ || true
+      - name: Fail if committed wasm/ differs from the source build
+        run: |
+          git --no-pager diff --stat -- wasm/
+          changes="$(git status --porcelain -- wasm/)"
+          echo "$changes"
+          test -z "$changes"
       - name: Tests against freshly built wasm
         run: npm test
       - name: JS-vs-C verification against freshly built wasm

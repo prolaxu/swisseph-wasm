@@ -1,4 +1,6 @@
 #!/bin/bash
+# Stop if emcc fails; otherwise stale wasm/ files would look like a good build.
+set -e
 # Run from the repo root regardless of where the script is invoked.
 cd "$(dirname "$0")/.."
 mkdir -p wasm
